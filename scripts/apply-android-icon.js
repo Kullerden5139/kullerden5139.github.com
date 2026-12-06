@@ -5,7 +5,20 @@ const iconSrc = path.resolve('public/app-icon.jpg');
 const resDir = path.resolve('android/app/src/main/res');
 
 if (fs.existsSync(iconSrc) && fs.existsSync(resDir)) {
-  const mipmapDirs = fs.readdirSync(resDir).filter((d) => d.startsWith('mipmap'));
+  // Delete conflicting XML files in mipmap-anydpi-v26 so PNG icons take effect without duplicate resource errors
+  const anyDpiDir = path.join(resDir, 'mipmap-anydpi-v26');
+  if (fs.existsSync(anyDpiDir)) {
+    ['ic_launcher.xml', 'ic_launcher_round.xml'].forEach((xmlFile) => {
+      const xmlPath = path.join(anyDpiDir, xmlFile);
+      if (fs.existsSync(xmlPath)) {
+        fs.unlinkSync(xmlPath);
+        console.log(`Deleted duplicate XML: ${xmlFile}`);
+      }
+    });
+  }
+
+  // Copy PNG icons to DPI mipmap directories (mdpi, hdpi, xhdpi, xxhdpi, xxxhdpi)
+  const mipmapDirs = fs.readdirSync(resDir).filter((d) => d.startsWith('mipmap') && d !== 'mipmap-anydpi-v26');
   mipmapDirs.forEach((dir) => {
     const fullDir = path.join(resDir, dir);
     if (fs.statSync(fullDir).isDirectory()) {
