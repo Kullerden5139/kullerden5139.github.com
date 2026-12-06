@@ -29,63 +29,107 @@ canvas {
 
 @keyframes fireGlow {
   0%, 100% {
-    filter: drop-shadow(0 0 20px rgba(249, 115, 22, 0.55)) drop-shadow(0 0 40px rgba(220, 38, 38, 0.35));
+    box-shadow: 0 0 25px rgba(249, 115, 22, 0.45), 0 0 50px rgba(220, 38, 38, 0.25);
     transform: scale(1);
   }
   50% {
-    filter: drop-shadow(0 0 35px rgba(251, 146, 60, 0.8)) drop-shadow(0 0 65px rgba(239, 68, 68, 0.5));
-    transform: scale(1.015);
+    box-shadow: 0 0 45px rgba(251, 146, 60, 0.7), 0 0 75px rgba(239, 68, 68, 0.4);
+    transform: scale(1.02);
+  }
+}
+
+@keyframes phoenixSoar {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  30% {
+    transform: translateY(-8px) scale(1.025);
+  }
+  50% {
+    transform: translateY(-14px) scale(1.04);
+  }
+  75% {
+    transform: translateY(-6px) scale(1.015);
+  }
+}
+
+@keyframes wingPulse {
+  0%, 100% {
+    opacity: 0.92;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.02);
   }
 }
 
 @keyframes emberRising {
   0% {
-    transform: translateY(0) translateX(0) scale(0.6);
+    transform: translateY(0) scale(0.6);
     opacity: 0;
   }
-  25% {
+  30% {
     opacity: 0.85;
   }
-  75% {
-    opacity: 0.6;
+  80% {
+    opacity: 0.5;
   }
   100% {
-    transform: translateY(-90px) translateX(12px) scale(1.1);
+    transform: translateY(-80px) scale(1.1);
     opacity: 0;
   }
 }
 
 @keyframes titlePulse {
   0%, 100% {
-    text-shadow: 0 0 25px rgba(249, 115, 22, 0.6), 0 0 50px rgba(220, 38, 38, 0.4);
+    transform: scale(1);
+    opacity: 0.95;
   }
   50% {
-    text-shadow: 0 0 40px rgba(251, 146, 60, 0.9), 0 0 75px rgba(239, 68, 68, 0.7);
+    transform: scale(1.015);
+    opacity: 1;
   }
 }
 
 .animate-fire-glow {
-  animation: fireGlow 4s ease-in-out infinite;
+  animation: fireGlow 3.5s ease-in-out infinite;
+  will-change: transform, box-shadow;
+}
+
+.animate-phoenix-soar {
+  animation: phoenixSoar 3.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-wing-pulse {
+  animation: wingPulse 2.8s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 .animate-ember-1 {
   animation: emberRising 3.2s ease-out infinite;
+  will-change: transform, opacity;
 }
 
 .animate-ember-2 {
   animation: emberRising 4.1s ease-out infinite 0.7s;
+  will-change: transform, opacity;
 }
 
 .animate-ember-3 {
   animation: emberRising 2.8s ease-out infinite 1.4s;
+  will-change: transform, opacity;
 }
 
 .animate-ember-4 {
   animation: emberRising 3.6s ease-out infinite 2.1s;
+  will-change: transform, opacity;
 }
 
 .animate-title-pulse {
   animation: titlePulse 3s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 @media (prefers-reduced-motion: reduce) {

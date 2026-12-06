@@ -20,6 +20,7 @@ import {
   Zap,
 } from 'lucide-react';
 import kullerdenLogo from './assets/images/kullerden_phoenix_logo_1796582588622.jpg';
+import soaringPhoenix from './assets/images/kullerden_soaring_phoenix_1796583511238.jpg';
 import { ComaCutsceneOverlay } from './components/ComaCutsceneOverlay';
 import { ConfrontationModal } from './components/ConfrontationModal';
 import { ElevatorModal } from './components/ElevatorModal';
@@ -322,7 +323,7 @@ export default function App() {
 
       {/* Dynamic Animated Start Screen Overlay */}
       {snap && !snap.started && (
-        <div className="fixed inset-0 z-40 flex overflow-y-auto bg-[#030607]/92 p-4 backdrop-blur-md sm:p-6">
+        <div className="fixed inset-0 z-40 flex overflow-y-auto bg-[#030607]/95 p-4 sm:p-6">
           {/* Ambient Glowing Fire Backdrop */}
           <div
             className="pointer-events-none fixed inset-0 opacity-80"
@@ -344,22 +345,24 @@ export default function App() {
 
           <div className="relative m-auto flex w-full max-w-3xl flex-col items-center py-6 text-center">
             {/* Top Brand Banner */}
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#ea580c]/40 bg-[#1e0a05]/80 px-4 py-1.5 shadow-[0_0_20px_rgba(234,88,12,0.35)] backdrop-blur-sm">
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#ea580c]/40 bg-[#1e0a05]/90 px-4 py-1.5 shadow-[0_0_20px_rgba(234,88,12,0.35)]">
               <Flame className="h-4 w-4 animate-pulse text-[#f97316]" />
               <span className="text-[11px] font-bold tracking-[0.25em] text-[#fed7aa] uppercase sm:text-xs">
                 KÜLLERDEN DOĞUŞ · PROTOKOL 5139
               </span>
             </div>
 
-            {/* Glowing Phoenix Logo Frame */}
+            {/* Large Soaring Phoenix with Wing Flap & Rise Animation */}
             <div className="relative mb-5 flex items-center justify-center">
-              <div className="absolute -inset-4 rounded-3xl bg-gradient-to-r from-[#ea580c]/30 via-[#f97316]/40 to-[#dc2626]/30 blur-2xl" />
-              <div className="animate-fire-glow relative h-32 w-32 overflow-hidden rounded-2xl border-2 border-[#f97316] shadow-[0_0_35px_rgba(249,115,22,0.6)] sm:h-40 sm:w-40">
+              <div className="absolute -inset-8 rounded-full bg-gradient-to-t from-[#ea580c]/35 via-[#f97316]/25 to-transparent blur-3xl" />
+              <div className="animate-phoenix-soar relative h-64 w-44 sm:h-80 sm:w-56 md:h-96 md:w-64 overflow-hidden rounded-3xl border-2 border-[#f97316]/80 shadow-[0_0_35px_rgba(249,115,22,0.65)]">
                 <img
-                  src={kullerdenLogo}
-                  alt="Küllerden Anka Logosu"
-                  className="h-full w-full object-cover"
+                  src={soaringPhoenix}
+                  alt="Küllerden Alevler İçinde Kanat Çırpan Anka Kuşu"
+                  className="animate-wing-pulse h-full w-full object-cover"
                 />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#030607] via-[#030607]/60 to-transparent" />
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-[#030607]/40 to-transparent" />
               </div>
             </div>
 

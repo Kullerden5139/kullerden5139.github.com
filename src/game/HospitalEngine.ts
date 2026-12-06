@@ -4948,6 +4948,7 @@ export class HospitalEngine {
   // --- Controls & Lifecycle ---
 
   start(): void {
+    this.clock.getDelta();
     this.started = true;
     this.audio.init();
     this.audio.setFloorAtmosphere(this.currentFloor);
@@ -6019,6 +6020,15 @@ export class HospitalEngine {
   private startLoop(): void {
     const tick = () => {
       if (this.disposed) return;
+      if (!this.started) {
+        this.renderer.render(this.scene, this.camera);
+        if (this.isSoftwareGl) {
+          this.afterDraw(tick);
+        } else {
+          this.rafId = requestAnimationFrame(tick);
+        }
+        return;
+      }
       const dt = Math.min(0.05, this.clock.getDelta());
       this.update(dt);
       this.renderer.render(this.scene, this.camera);
