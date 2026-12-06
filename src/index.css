@@ -27,6 +27,67 @@ canvas {
   touch-action: none;
 }
 
+@keyframes fireGlow {
+  0%, 100% {
+    filter: drop-shadow(0 0 20px rgba(249, 115, 22, 0.55)) drop-shadow(0 0 40px rgba(220, 38, 38, 0.35));
+    transform: scale(1);
+  }
+  50% {
+    filter: drop-shadow(0 0 35px rgba(251, 146, 60, 0.8)) drop-shadow(0 0 65px rgba(239, 68, 68, 0.5));
+    transform: scale(1.015);
+  }
+}
+
+@keyframes emberRising {
+  0% {
+    transform: translateY(0) translateX(0) scale(0.6);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.85;
+  }
+  75% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translateY(-90px) translateX(12px) scale(1.1);
+    opacity: 0;
+  }
+}
+
+@keyframes titlePulse {
+  0%, 100% {
+    text-shadow: 0 0 25px rgba(249, 115, 22, 0.6), 0 0 50px rgba(220, 38, 38, 0.4);
+  }
+  50% {
+    text-shadow: 0 0 40px rgba(251, 146, 60, 0.9), 0 0 75px rgba(239, 68, 68, 0.7);
+  }
+}
+
+.animate-fire-glow {
+  animation: fireGlow 4s ease-in-out infinite;
+}
+
+.animate-ember-1 {
+  animation: emberRising 3.2s ease-out infinite;
+}
+
+.animate-ember-2 {
+  animation: emberRising 4.1s ease-out infinite 0.7s;
+}
+
+.animate-ember-3 {
+  animation: emberRising 2.8s ease-out infinite 1.4s;
+}
+
+.animate-ember-4 {
+  animation: emberRising 3.6s ease-out infinite 2.1s;
+}
+
+.animate-title-pulse {
+  animation: titlePulse 3s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation-duration: 0.01ms !important;

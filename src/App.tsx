@@ -3,9 +3,11 @@ import {
   AlertTriangle,
   BookOpen,
   Check,
+  Clock,
   Flame,
   Flashlight,
   KeyRound,
+  Layers,
   Moon,
   Play,
   Radio,
@@ -17,6 +19,7 @@ import {
   VolumeX,
   Zap,
 } from 'lucide-react';
+import kullerdenLogo from './assets/images/kullerden_phoenix_logo_1796582588622.jpg';
 import { ComaCutsceneOverlay } from './components/ComaCutsceneOverlay';
 import { ConfrontationModal } from './components/ConfrontationModal';
 import { ElevatorModal } from './components/ElevatorModal';
@@ -317,86 +320,129 @@ export default function App() {
         </>
       )}
 
-      {/* Start Screen Overlay (scrollable on small mobile viewports) */}
+      {/* Dynamic Animated Start Screen Overlay */}
       {snap && !snap.started && (
-        <div className="fixed inset-0 z-40 flex overflow-y-auto bg-[#040708]/88 p-4 sm:p-6">
-          <div className="m-auto flex w-full max-w-2xl flex-col items-center py-4 text-center">
-            <div className="mb-1.5 flex items-center gap-2 text-[11px] font-medium tracking-widest text-[#7fe0d0] sm:text-xs">
-              <span>ŞİFA HASTANESİ</span>
-              <span aria-hidden="true">·</span>
-              <span>10 KATLI KAÇIŞ</span>
+        <div className="fixed inset-0 z-40 flex overflow-y-auto bg-[#030607]/92 p-4 backdrop-blur-md sm:p-6">
+          {/* Ambient Glowing Fire Backdrop */}
+          <div
+            className="pointer-events-none fixed inset-0 opacity-80"
+            style={{
+              background:
+                'radial-gradient(ellipse at 50% 25%, rgba(234, 88, 12, 0.28) 0%, rgba(220, 38, 38, 0.12) 40%, transparent 75%)',
+            }}
+          />
+
+          {/* Floating Ember Particles */}
+          <div className="pointer-events-none fixed inset-0 overflow-hidden">
+            <div className="animate-ember-1 absolute bottom-1/4 left-1/3 h-2 w-2 rounded-full bg-[#f97316] blur-[1px]" />
+            <div className="animate-ember-2 absolute bottom-1/3 left-1/2 h-2.5 w-2.5 rounded-full bg-[#fbbf24] blur-[1px]" />
+            <div className="animate-ember-3 absolute bottom-1/4 right-1/3 h-1.5 w-1.5 rounded-full bg-[#ef4444] blur-[0.5px]" />
+            <div className="animate-ember-4 absolute bottom-1/5 right-1/4 h-2 w-2 rounded-full bg-[#f59e0b] blur-[1px]" />
+            <div className="animate-ember-2 absolute bottom-1/3 left-1/4 h-1.5 w-1.5 rounded-full bg-[#ea580c] blur-[1px]" />
+            <div className="animate-ember-3 absolute bottom-1/6 right-2/5 h-2 w-2 rounded-full bg-[#fb923c] blur-[1px]" />
+          </div>
+
+          <div className="relative m-auto flex w-full max-w-3xl flex-col items-center py-6 text-center">
+            {/* Top Brand Banner */}
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#ea580c]/40 bg-[#1e0a05]/80 px-4 py-1.5 shadow-[0_0_20px_rgba(234,88,12,0.35)] backdrop-blur-sm">
+              <Flame className="h-4 w-4 animate-pulse text-[#f97316]" />
+              <span className="text-[11px] font-bold tracking-[0.25em] text-[#fed7aa] uppercase sm:text-xs">
+                KÜLLERDEN DOĞUŞ · PROTOKOL 5139
+              </span>
             </div>
 
-            <h1 className="font-display text-5xl font-bold tracking-[0.22em] text-[#e8f5f3] sm:text-7xl">
-              5139
-            </h1>
+            {/* Glowing Phoenix Logo Frame */}
+            <div className="relative mb-5 flex items-center justify-center">
+              <div className="absolute -inset-4 rounded-3xl bg-gradient-to-r from-[#ea580c]/30 via-[#f97316]/40 to-[#dc2626]/30 blur-2xl" />
+              <div className="animate-fire-glow relative h-32 w-32 overflow-hidden rounded-2xl border-2 border-[#f97316] shadow-[0_0_35px_rgba(249,115,22,0.6)] sm:h-40 sm:w-40">
+                <img
+                  src={kullerdenLogo}
+                  alt="Küllerden Anka Logosu"
+                  className="h-full w-full object-cover"
+                />
+              </div>
+            </div>
 
-            <p className="mt-3 max-w-xl text-xs leading-relaxed text-[#acc0bd] sm:mt-4 sm:text-base">
-              112 ambulans avlusundan otomatik cam kapıyla içeri gir. Gerçekçi{' '}
-              <strong className="text-[#fde68a]">gündüz–gece döngüsü</strong> ilerlerken 10 kat boyunca{' '}
-              <strong className="text-[#fbbf24]">10 gizli kapıyı</strong> ve{' '}
-              <strong className="text-[#fbbf24]">10 anahtarı</strong> topla. Doktor ve hemşirelerin çıkma saatlerinde odalarına girip{' '}
-              <strong className="text-[#7fe0d0]">5139 şifre kâğıtlarını</strong> oku; 10. kattaki{' '}
-              <strong className="text-[#fb7185]">2 zorlu mührü</strong> kırıp Oda 5139’u aç!
+            {/* Game Title with Fiery Shimmer */}
+            <h1 className="animate-title-pulse font-display text-5xl font-black tracking-[0.2em] uppercase text-transparent bg-clip-text bg-gradient-to-b from-[#fffbeb] via-[#fbbf24] to-[#ea580c] sm:text-7xl">
+              KÜLLERDEN
+            </h1>
+            <div className="mt-1 font-mono-num text-sm font-bold tracking-[0.35em] text-[#fca5a5] sm:text-base">
+              ODA 5139 · GİZLİ ZAMAN SIĞINAĞI
+            </div>
+
+            {/* Lore Card */}
+            <p className="mt-4 max-w-xl text-xs leading-relaxed text-[#d4dedc] sm:mt-5 sm:text-sm">
+              Kıyametin küllerinden 3 milyar yıl sonra, zamanın donduğu Şifa Hastanesi’nde tek bir oda kaldı: <strong className="text-[#fde68a]">Oda 5139</strong>. 10 kat boyunca gece-gündüz nöbetlerini atlat, <strong className="text-[#fbbf24]">10 gizli anahtarı</strong> topla, sığınak mühürlerini kır ve küllerin ardındaki gerçeği ortaya çıkar!
             </p>
 
-            {/* 10 Floor Progression Summary */}
-            <div className="mt-5 grid w-full grid-cols-2 gap-1.5 text-left sm:mt-6 sm:grid-cols-5 sm:gap-2">
-              {[
-                { f: 'Kat 1 · Acil', d: 'Boru Ağı' },
-                { f: 'Kat 2 · Radyoloji', d: 'Röntgen Kodu' },
-                { f: 'Kat 3 · Yoğun Bakım', d: 'Çark Kilidi' },
-                { f: 'Kat 4 · Ameliyathane', d: 'Boru Ağı' },
-                { f: 'Kat 5 · Psikiyatri', d: '02:00 Çarkı' },
-                { f: 'Kat 6 · Biyokimya', d: 'Boru & Vana Ağı' },
-                { f: 'Kat 7 · Karantina', d: 'Çark Kilidi' },
-                { f: 'Kat 8 · Nöroloji', d: 'Boru Ağı' },
-                { f: 'Kat 9 · Başhekimlik', d: 'Arşiv Şifresi' },
-                { f: 'Kat 10 · 3 Oda Final', d: 'Boru & Çark + 5139' },
-              ].map((item) => (
-                <div
-                  key={item.f}
-                  className="rounded-lg border border-[#1d2e2c] bg-[#091112]/90 px-2.5 py-1.5"
-                >
-                  <div className="text-[11px] font-semibold text-[#dcebe8]">{item.f}</div>
-                  <div className="mt-0.5 text-[10px] text-[#7c9995]">{item.d}</div>
+            {/* 3 Atmospheric Feature Cards */}
+            <div className="mt-5 grid w-full grid-cols-1 gap-2.5 sm:mt-6 sm:grid-cols-3 sm:gap-3">
+              <div className="flex flex-col items-center rounded-xl border border-[#7c2d12]/50 bg-[#160a07]/80 p-3 text-center shadow-[inset_0_1px_0_rgba(251,146,60,0.15)] transition-transform hover:scale-[1.02]">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#ea580c]/20 text-[#fb923c]">
+                  <Flame className="h-4 w-4" />
                 </div>
-              ))}
+                <div className="mt-2 text-xs font-bold text-[#fde047]">Küllerden Dış Boyut</div>
+                <div className="mt-1 text-[11px] text-[#cbd5e1]/80">
+                  +3 Milyar yıl sonraki açık dünya, nükleer fırtına ve zaman sığınağı geçidi
+                </div>
+              </div>
+
+              <div className="flex flex-col items-center rounded-xl border border-[#0f766e]/40 bg-[#061816]/80 p-3 text-center shadow-[inset_0_1px_0_rgba(45,212,191,0.15)] transition-transform hover:scale-[1.02]">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0d9488]/20 text-[#2dd4bf]">
+                  <Clock className="h-4 w-4" />
+                </div>
+                <div className="mt-2 text-xs font-bold text-[#5eead4]">Gece / Gündüz Döngüsü</div>
+                <div className="mt-1 text-[11px] text-[#cbd5e1]/80">
+                  Doktor & hemşire vardiyaları, gece 02:00 mühürleri ve acil durum kodları
+                </div>
+              </div>
+
+              <div className="flex flex-col items-center rounded-xl border border-[#9a3412]/50 bg-[#190a07]/80 p-3 text-center shadow-[inset_0_1px_0_rgba(251,146,60,0.15)] transition-transform hover:scale-[1.02]">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#ea580c]/20 text-[#fb923c]">
+                  <Layers className="h-4 w-4" />
+                </div>
+                <div className="mt-2 text-xs font-bold text-[#fde047]">10 Kat · 15 Sığınak Bölmesi</div>
+                <div className="mt-1 text-[11px] text-[#cbd5e1]/80">
+                  Pirinç ok sürgüleri, su kazanları, lazer aynaları ve 6 şifre kâğıdı
+                </div>
+              </div>
             </div>
 
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px] text-[#88a39f] sm:mt-5 sm:gap-3 sm:text-xs">
+            {/* Quick Controls Hint */}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 rounded-lg border border-[#2a3836]/60 bg-[#081112]/70 px-3 py-1.5 text-[11px] text-[#9cb4b1] sm:mt-5 sm:text-xs">
               {snap.touchDevice ? (
                 <>
-                  <span>Sol Joystick: Yürü</span>
+                  <span className="font-semibold text-[#fde68a]">Dokunmatik:</span>
+                  <span>Sol Joystick ile Yürü</span>
                   <span aria-hidden="true">·</span>
-                  <span>Ekran Sürükle: Bak</span>
+                  <span>Ekranı Kaydırarak Bak</span>
                   <span aria-hidden="true">·</span>
-                  <span>E: Aç / Saklan</span>
-                  <span aria-hidden="true">·</span>
-                  <span>Koş & Fener</span>
+                  <span>E: Aç / İncele</span>
                 </>
               ) : (
                 <>
+                  <span className="font-semibold text-[#fde68a]">Klavye & Fare:</span>
                   <span>WASD: Yürü</span>
                   <span aria-hidden="true">·</span>
                   <span>Fare: Bak</span>
                   <span aria-hidden="true">·</span>
-                  <span>E: Aç / Saklan</span>
+                  <span>E: Etkileşim</span>
                   <span aria-hidden="true">·</span>
                   <span>Shift: Koş</span>
                   <span aria-hidden="true">·</span>
                   <span>F: Fener</span>
-                  <span aria-hidden="true">·</span>
-                  <span>Tab / C: Çanta</span>
                 </>
               )}
             </div>
 
+            {/* Action Buttons: Continue or New Game */}
             {snap.hasSave && snap.saveSummary ? (
-              <div className="mt-5 flex w-full max-w-lg flex-col items-center gap-3 sm:mt-7">
-                <div className="w-full rounded-xl border border-[#34d399]/50 bg-[#081a15]/95 p-3.5 text-left">
+              <div className="mt-6 flex w-full max-w-lg flex-col items-center gap-3 sm:mt-7">
+                <div className="w-full rounded-xl border border-[#f97316]/50 bg-[#160a06]/95 p-3.5 text-left shadow-[0_0_20px_rgba(234,88,12,0.2)]">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-[#6ee7b7]">
+                    <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#fdba74]">
+                      <Save className="h-3.5 w-3.5 text-[#fb923c]" />
                       Kayıtlı İlerleme Bulundu
                     </span>
                     <span className="font-mono-num text-[11px] text-[#9cb4b1]">
@@ -415,36 +461,36 @@ export default function App() {
                     <span className="text-[#5e7874]" aria-hidden="true">·</span>
                     <span className="font-mono-num text-[#9cb4b1]">Süre: {formatTime(snap.saveSummary.elapsedSeconds)}</span>
                     {snap.saveSummary.worldsMerged && (
-                      <span className="rounded bg-[#064e3b] px-1.5 py-0.5 text-[10px] font-bold text-[#6ee7b7]">
+                      <span className="rounded bg-[#7c2d12] px-1.5 py-0.5 text-[10px] font-bold text-[#fed7aa]">
                         BİRLEŞİK EVREN
                       </span>
                     )}
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-center gap-2.5">
+                <div className="flex flex-wrap items-center justify-center gap-3">
                   <button
                     onClick={() => engineRef.current?.continueFromSave()}
-                    className="flex items-center gap-2 rounded-lg border border-[#34d399] bg-[#0e4231] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#145c45] sm:text-base"
+                    className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#d97706] via-[#ea580c] to-[#dc2626] px-7 py-3.5 text-sm font-bold text-white shadow-[0_0_30px_rgba(234,88,12,0.6)] transition-all hover:scale-105 hover:shadow-[0_0_45px_rgba(249,115,22,0.85)] active:scale-95 sm:text-base"
                   >
-                    <Play className="h-4 w-4" />
+                    <Play className="h-5 w-5 fill-current" />
                     <span>Kayıtlı Oyuna Devam Et</span>
                   </button>
 
                   <button
                     onClick={() => engineRef.current?.start()}
-                    className="flex items-center gap-2 rounded-lg border border-[#4fd1c5]/70 bg-[#11312e] px-5 py-3 text-sm font-semibold text-[#dbe8e6] transition-colors hover:bg-[#174642]"
+                    className="flex items-center gap-2 rounded-xl border border-[#4fd1c5]/60 bg-[#0e2725] px-5 py-3.5 text-sm font-semibold text-[#dbe8e6] transition-all hover:bg-[#153a37] active:scale-95"
                   >
-                    <KeyRound className="h-4 w-4" />
+                    <KeyRound className="h-4 w-4 text-[#4fd1c5]" />
                     <span>Yeni Oyun</span>
                   </button>
 
                   <button
                     onClick={() => engineRef.current?.deleteSave()}
                     title="Kayıtlı Oyunu Sil"
-                    className="flex items-center gap-1.5 rounded-lg border border-[#7f1d1d]/70 bg-[#1c090b] px-3.5 py-3 text-xs font-semibold text-[#fca5a5] transition-colors hover:bg-[#2c0e11]"
+                    className="flex items-center gap-1.5 rounded-xl border border-[#7f1d1d]/60 bg-[#1a080a] px-3.5 py-3.5 text-xs font-semibold text-[#fca5a5] transition-colors hover:bg-[#2c0e11]"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-4 w-4" />
                     <span>Kaydı Sil</span>
                   </button>
                 </div>
@@ -452,10 +498,10 @@ export default function App() {
             ) : (
               <button
                 onClick={() => engineRef.current?.start()}
-                className="mt-5 flex items-center gap-2 rounded-lg border border-[#4fd1c5] bg-[#11423e] px-7 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#175953] sm:mt-7 sm:px-8 sm:text-base"
+                className="mt-6 flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-[#d97706] via-[#ea580c] to-[#dc2626] px-9 py-4 text-base font-bold text-white shadow-[0_0_35px_rgba(234,88,12,0.7)] transition-all hover:scale-105 hover:shadow-[0_0_55px_rgba(249,115,22,0.95)] active:scale-95 sm:mt-7 sm:px-11 sm:text-lg"
               >
-                <KeyRound className="h-4 w-4" />
-                <span>Hastaneye Gir</span>
+                <Flame className="h-5 w-5 animate-bounce text-[#fef08a]" />
+                <span>Küllerden Dünyasına Gir</span>
               </button>
             )}
           </div>
