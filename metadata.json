@@ -1,0 +1,6 @@
+{
+  "name": "Küllerden 5139",
+  "description": "3 milyar yıl sonraki sığınak bodrumu, 10 katlı Şifa Hastanesi ve Küllerden dış dünyasını birleştiren hikaye odaklı korku bulmaca kaçış oyunu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
