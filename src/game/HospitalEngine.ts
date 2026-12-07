@@ -1411,11 +1411,34 @@ export class HospitalEngine {
       roughness: 0.12,
     });
 
-    // Brushed-steel elevator portal frame & sill
+    // Brushed-steel elevator portal frame, glowing guide strips & sill
     this.addBox(g, floor, 23.98, 1.28, oz - 1.28, 0.34, 2.56, 0.14, steelMat, false);
     this.addBox(g, floor, 23.98, 1.28, oz + 1.28, 0.34, 2.56, 0.14, steelMat, false);
     this.addBox(g, floor, 23.98, 2.58, oz, 0.34, 0.14, 2.7, steelMat, false);
     this.addBox(g, floor, 24.06, 0.015, oz, 0.36, 0.03, 2.48, steelMat, false);
+
+    // Glowing cyan portal edge strips + backlit ASANSÖR sign so elevator is visible down the entire corridor (even in Kat 10 fog)
+    const portalStripMat = new THREE.MeshBasicMaterial({ color: 0x5eead4 });
+    const stripL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.48, 0.05), portalStripMat);
+    stripL.position.set(23.81, 1.26, oz - 1.28);
+    const stripR = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.48, 0.05), portalStripMat);
+    stripR.position.set(23.81, 1.26, oz + 1.28);
+    const headerSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.9, 0.4),
+      makeSignMaterial('ASANSÖR', 1.9, 0.4, '#07221f', '#5eead4', this.maxAniso)
+    );
+    headerSign.position.set(23.78, 3.14, oz);
+    headerSign.rotation.y = -Math.PI / 2;
+
+    // Dedicated emergency-powered elevator lobby lamp & light (independent of floor flickering/breaker)
+    const hallBulb = new THREE.Mesh(
+      new THREE.BoxGeometry(0.85, 0.04, 1.35),
+      new THREE.MeshBasicMaterial({ color: 0xccfbf1 })
+    );
+    hallBulb.position.set(22.65, 3.34, oz);
+    const hallLight = new THREE.PointLight(0x99f6e4, 1.55, 16, 1.35);
+    hallLight.position.set(22.55, 2.95, oz);
+    g.add(stripL, stripR, headerSign, hallBulb, hallLight);
 
     // Dynamic LED Digital Floor Indicator (shared canvas texture for outer & inner header)
     const displayCanvas = document.createElement('canvas');
@@ -1427,7 +1450,7 @@ export class HospitalEngine {
     const displayMat = new THREE.MeshBasicMaterial({ map: displayTex });
 
     const outerDisplay = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 0.4), displayMat);
-    outerDisplay.position.set(23.79, 2.78, oz);
+    outerDisplay.position.set(23.79, 2.75, oz);
     outerDisplay.rotation.y = -Math.PI / 2;
     g.add(outerDisplay);
 
@@ -1594,21 +1617,34 @@ export class HospitalEngine {
     this.updateElevatorDisplayCanvas(rig, String(floor), 'idle');
     this.elevators[floor] = rig;
 
-    // Exterior Call Button Interactable (outside cabin)
+    // Exterior Call Button / Open-Doorway Entry Interactable (outside cabin)
     this.interactables.push({
       id: `elev_call_${floor}`,
       floor,
-      x: 23.35,
-      z: oz + 0.45,
-      radius: 2.6,
-      getLabel: () => 'E: Asansör Kapısını Aç',
-      isAvailable: () =>
-        this.elevatorPhase === 'idle' && !this.elevatorDoorsTargetOpen && this.player.x < 24.06,
+      x: 23.2,
+      z: oz,
+      radius: 2.55,
+      getLabel: () =>
+        this.elevatorDoorsTargetOpen
+          ? 'E: Asansöre Gir ve Kat Seç'
+          : 'E: Asansör Kapısını Aç',
+      isAvailable: () => this.elevatorPhase === 'idle' && this.player.x < 24.06,
       onInteract: () => {
-        this.elevatorDoorsTargetOpen = true;
-        this.audio.playElevatorDing();
-        this.audio.playAutoSlidingDoor();
-        this.say('Asansör', 'Çift kapı açılıyor. İçeri girip kat numaralarına basabilirsin.');
+        if (!this.elevatorDoorsTargetOpen) {
+          this.elevatorDoorsTargetOpen = true;
+          this.audio.playElevatorDing();
+          this.audio.playAutoSlidingDoor();
+          this.say('Asansör', 'Çift kapı açılıyor. İçeri girip kat numaralarına basabilirsin.');
+          this.emitSnapshot();
+          return;
+        }
+        // Doors are already open: step cleanly inside cabin and open floor keypad
+        this.player.x = 25.4;
+        this.player.z = oz;
+        this.player.yaw = Math.PI / 2;
+        this.audio.playPuzzleClick(620);
+        this.elevatorOpen = true;
+        this.exitLock();
         this.emitSnapshot();
       },
     });
@@ -2700,11 +2736,15 @@ export class HospitalEngine {
     // Outer West Wall (East end wall is built inside buildElevatorAssembly)
     this.addBox(g, 10, -24.2, 1.7, oz, 0.4, 3.4, 22, wallMat, true);
 
-    // West Lobby & East Elevator Hall Corridor Side Seals (keeps Kat 10 strictly 5 rooms between x=-21..+21)
+    // West Lobby & East Elevator Hall Corridor Side Seals (leave clean sliding door pockets at x = 23.8..24.2)
     this.addBox(g, 10, -22.6, 1.7, oz - 2, 3.2, 3.4, 0.24, wallMat, true);
     this.addBox(g, 10, -22.6, 1.7, oz + 2, 3.2, 3.4, 0.24, wallMat, true);
-    this.addBox(g, 10, 22.6, 1.7, oz - 2, 3.2, 3.4, 0.24, wallMat, true);
-    this.addBox(g, 10, 22.6, 1.7, oz + 2, 3.2, 3.4, 0.24, wallMat, true);
+    this.addBox(g, 10, 22.35, 1.7, oz - 2, 2.7, 3.4, 0.24, wallMat, true);
+    this.addBox(g, 10, 22.35, 1.7, oz + 2, 2.7, 3.4, 0.24, wallMat, true);
+    this.addBox(g, 10, 23.7, 1.7, oz - 2.24, 0.24, 3.4, 0.6, wallMat, true);
+    this.addBox(g, 10, 23.7, 1.7, oz + 2.24, 0.24, 3.4, 0.6, wallMat, true);
+    this.addBox(g, 10, 23.95, 1.7, oz - 2.48, 0.7, 3.4, 0.24, wallMat, true);
+    this.addBox(g, 10, 23.95, 1.7, oz + 2.48, 0.7, 3.4, 0.24, wallMat, true);
     // Solid South wall at Bay 3 (since Bay 3 only has Oda 5139 on the North side -> total 5 rooms!)
     this.addBox(g, 10, 14, 1.7, oz + 2, 14, 3.4, 0.24, wallMat, true);
 
@@ -5334,6 +5374,9 @@ export class HospitalEngine {
       this.flashlightBattery = typeof d.flashlightBattery === 'number' ? d.flashlightBattery : 100;
 
       this.unlockedFloors = new Set<FloorId>(d.unlockedFloors?.length ? d.unlockedFloors : [1]);
+      for (let f = 1; f <= this.currentFloor; f++) {
+        this.unlockedFloors.add(f as FloorId);
+      }
       const keySet = new Set(d.keysFoundIds ?? []);
       this.keys.forEach((k) => {
         k.found = keySet.has(k.id);
@@ -5858,6 +5901,9 @@ export class HospitalEngine {
     this.inInner5139 = false;
     this.inBasement = false;
     this.currentFloor = floor;
+    for (let f = 1; f <= floor; f++) {
+      this.unlockedFloors.add(f as FloorId);
+    }
     this.elevatorPhase = 'idle';
     this.elevatorDoorsTargetOpen = false;
     this.elevatorOpenAmount = 0;
@@ -5996,9 +6042,12 @@ export class HospitalEngine {
         this.enterBasement(false);
       } else {
         this.setFloor(10);
+        this.elevatorDoorsTargetOpen = true;
+        this.elevatorOpenAmount = 1;
+        this.syncElevatorRigImmediate(10, 1);
         this.say(
           'Şifa Hastanesi · Kat 10',
-          'Küllerden 3D dış dünyasından hastaneye döndün! İstediğinde Asansör veya üstteki Dış Dünya tuşundan geri dönebilirsin.'
+          'Küllerden dış dünyasından hastaneye döndün! Asansör hemen arkanda (Doğu ucu); kapısı açık, girip istediğin alt kata inebilirsin.'
         );
       }
       this.audio.playElevatorDing();

@@ -24,6 +24,7 @@ import soaringPhoenix from './assets/images/kullerden_soaring_phoenix_1796583511
 import { ComaCutsceneOverlay } from './components/ComaCutsceneOverlay';
 import { ConfrontationModal } from './components/ConfrontationModal';
 import { ElevatorModal } from './components/ElevatorModal';
+import { IntroTrailerOverlay } from './components/IntroTrailerOverlay';
 import { JournalModal } from './components/JournalModal';
 import { KullerdenOverlay } from './components/KullerdenOverlay';
 import { PaperModal } from './components/PaperModal';
@@ -37,6 +38,7 @@ export default function App() {
   const engineRef = useRef<HospitalEngine | null>(null);
   const [snap, setSnap] = useState<GameSnapshot | null>(null);
   const [saveFlash, setSaveFlash] = useState(false);
+  const [showIntroTrailer, setShowIntroTrailer] = useState(true);
 
   useEffect(() => {
     const el = mountRef.current;
@@ -538,8 +540,22 @@ export default function App() {
                 <span>Küllerden Dünyasına Gir</span>
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => setShowIntroTrailer(true)}
+              className="mt-3.5 inline-flex items-center gap-1.5 rounded-lg border border-[#334155]/80 bg-[#0a1214]/80 px-3.5 py-1.5 text-xs font-medium text-[#cbd5e1] transition-colors hover:border-[#f97316]/70 hover:text-white"
+            >
+              <Play className="h-3.5 w-3.5 text-[#fb923c]" />
+              <span>Fragmanı Tekrar İzle</span>
+            </button>
           </div>
         </div>
+      )}
+
+      {/* Orientation-Aware Intro Trailer Overlay */}
+      {showIntroTrailer && (!snap || !snap.started) && (
+        <IntroTrailerOverlay onFinish={() => setShowIntroTrailer(false)} />
       )}
 
       {/* Modals */}
