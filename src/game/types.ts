@@ -118,6 +118,8 @@ export interface HospitalAnnouncement {
   floorTag?: string;
 }
 
+export type ElevatorPhase = 'idle' | 'closing' | 'moving' | 'arrived_opening';
+
 export interface GameSnapshot {
   started: boolean;
   paused: boolean;
@@ -169,6 +171,12 @@ export interface GameSnapshot {
   basementVisited: boolean;
   muted: boolean;
   elevatorOpen: boolean;
+  elevatorPhase: ElevatorPhase;
+  elevatorDisplayFloor: FloorId | 'B';
+  elevatorTargetFloor: FloorId | 'B' | null;
+  elevatorDirection: 'up' | 'down' | 'idle';
+  elevatorDoorsOpen: boolean;
+  inElevatorCabin: boolean;
   journalOpen: boolean;
   activePuzzle: ActivePuzzle | null;
   touchDevice: boolean;

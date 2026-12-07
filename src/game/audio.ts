@@ -492,8 +492,9 @@ export class HorrorAudioEngine {
     this.playBellPartial(1046.5, 0.32, 0.06, now + 0.13, 0.44);
   }
 
-  playElevatorRide(): void {
+  playElevatorRide(durationSec = 1.8): void {
     if (!this.ctx || !this.masterGain || this.muted) return;
+    const dur = Math.max(1.2, Math.min(5.0, durationSec));
     const now = this.ctx.currentTime;
     const motor = this.ctx.createOscillator();
     const motor2 = this.ctx.createOscillator();
@@ -501,22 +502,24 @@ export class HorrorAudioEngine {
     const gain = this.ctx.createGain();
 
     motor.type = 'sine';
-    motor.frequency.setValueAtTime(60, now);
-    motor.frequency.linearRampToValueAtTime(86, now + 0.48);
-    motor.frequency.linearRampToValueAtTime(64, now + 1.48);
+    motor.frequency.setValueAtTime(56, now);
+    motor.frequency.linearRampToValueAtTime(88, now + 0.45);
+    motor.frequency.setValueAtTime(84, now + Math.max(0.5, dur - 0.45));
+    motor.frequency.linearRampToValueAtTime(58, now + dur);
 
     motor2.type = 'triangle';
-    motor2.frequency.setValueAtTime(120, now);
-    motor2.frequency.linearRampToValueAtTime(172, now + 0.48);
-    motor2.frequency.linearRampToValueAtTime(128, now + 1.48);
+    motor2.frequency.setValueAtTime(112, now);
+    motor2.frequency.linearRampToValueAtTime(176, now + 0.45);
+    motor2.frequency.setValueAtTime(168, now + Math.max(0.5, dur - 0.45));
+    motor2.frequency.linearRampToValueAtTime(116, now + dur);
 
     flt.type = 'lowpass';
-    flt.frequency.value = 190;
+    flt.frequency.value = 195;
 
     gain.gain.setValueAtTime(0.001, now);
     gain.gain.linearRampToValueAtTime(0.15, now + 0.25);
-    gain.gain.setValueAtTime(0.125, now + 1.08);
-    gain.gain.exponentialRampToValueAtTime(0.0008, now + 1.54);
+    gain.gain.setValueAtTime(0.125, now + Math.max(0.35, dur - 0.42));
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + dur + 0.06);
 
     motor.connect(flt);
     motor2.connect(flt);
@@ -525,11 +528,18 @@ export class HorrorAudioEngine {
 
     motor.start(now);
     motor2.start(now);
-    motor.stop(now + 1.58);
-    motor2.stop(now + 1.58);
+    motor.stop(now + dur + 0.1);
+    motor2.stop(now + dur + 0.1);
 
-    this.playPinkNoiseSlice(now + 0.05, 1.38, 0.11, 'bandpass', 180, 340, 1.1, 0.32, 0, 0.24);
-    this.playPinkNoiseSlice(now + 1.34, 0.13, 0.16, 'lowpass', 165, 62, 1.0, 0.36, 0, 0.005);
+    this.playPinkNoiseSlice(now + 0.05, Math.max(0.8, dur - 0.15), 0.1, 'bandpass', 180, 340, 1.1, 0.32, 0, 0.22);
+    this.playPinkNoiseSlice(now + Math.max(0.2, dur - 0.18), 0.14, 0.16, 'lowpass', 165, 62, 1.0, 0.36, 0, 0.005);
+  }
+
+  playElevatorFloorTick(up = true): void {
+    if (!this.ctx || !this.masterGain || this.muted) return;
+    const now = this.ctx.currentTime;
+    this.playBellPartial(up ? 740 : 620, 0.09, 0.035, now, 0.35);
+    this.playPinkNoiseSlice(now, 0.025, 0.06, 'bandpass', 1200, 750, 2.0, 0.22, 0, 0.002);
   }
 
   playElevatorDing(): void {

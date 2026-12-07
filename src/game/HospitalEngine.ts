@@ -31,6 +31,7 @@ import type {
   BasementClue,
   CutscenePhase,
   DialogueMsg,
+  ElevatorPhase,
   FloorId,
   GameSnapshot,
   HospitalAnnouncement,
@@ -193,6 +194,22 @@ interface StalkerState {
   eyeLight: THREE.PointLight;
 }
 
+interface FloorElevatorRig {
+  floor: FloorId;
+  oz: number;
+  doorL: THREE.Group;
+  doorR: THREE.Group;
+  doorCollider: Collider;
+  callLedMat: THREE.MeshBasicMaterial;
+  cabinLight: THREE.PointLight;
+  shaftBackdrop: THREE.Group;
+  shaftBarsGroup: THREE.Group;
+  displayCanvas: HTMLCanvasElement;
+  displayCtx: CanvasRenderingContext2D;
+  displayTex: THREE.CanvasTexture;
+  lastDisplayKey: string;
+}
+
 const _nightSkyColor = new THREE.Color(0x060d1a);
 const _daySkyColor = new THREE.Color(0x6ebae8);
 const _sunsetSkyColor = new THREE.Color(0xe58652);
@@ -281,6 +298,20 @@ export class HospitalEngine {
   private entranceDoorsOpen = false;
   private hasEnteredHospital = false;
   private outsideHospital = true;
+
+  // Walkable Two-Door Hospital Elevators (Floors 1..10)
+  private elevators: Record<number, FloorElevatorRig> = {};
+  private elevatorDoorsTargetOpen = false;
+  private elevatorOpenAmount = 0;
+  private elevatorPhase: ElevatorPhase = 'idle';
+  private elevatorRideTimer = 0;
+  private elevatorRideDuration = 1.8;
+  private elevatorStartFloor: FloorId = 1;
+  private elevatorDestFloor: FloorId | 'B' = 1;
+  private elevatorDisplayFloor: FloorId | 'B' = 1;
+  private elevatorSwitchedMidRide = false;
+  private elevatorVerticalOffset = 0;
+  private elevatorShaftScroll = 0;
 
   // 112 Ambulance animated siren lights (Kat 1 Outdoor Acil Yard)
   private ambSirenRedMat: THREE.MeshBasicMaterial | null = null;
@@ -815,7 +846,6 @@ export class HospitalEngine {
     } else {
       this.addBox(g, floor, -24.2, 1.7, oz, 0.4, 3.4, 22, wallMat, true);
     }
-    this.addBox(g, floor, 24.2, 1.7, oz, 0.4, 3.4, 22, wallMat, true);
 
     // Continuous brushed-steel corridor handrails & wall medical fixtures
     const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.3 });
@@ -854,39 +884,8 @@ export class HospitalEngine {
     banner.rotation.y = Math.PI / 2;
     g.add(banner);
 
-    // East Elevator Door & Console (x = 24, z = oz)
-    const elevMat = new THREE.MeshStandardMaterial({ color: 0x7c8a8c, metalness: 0.78, roughness: 0.25 });
-    this.addBox(g, floor, 23.9, 1.25, oz, 0.16, 2.5, 2.2, elevMat, false);
-    const elevSign = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.8, 0.45),
-      makeSignMaterial('ASANSÖR', 1.8, 0.45, '#0b1c1c', '#7fe0d0', this.maxAniso)
-    );
-    elevSign.position.set(23.78, 2.78, oz);
-    elevSign.rotation.y = -Math.PI / 2;
-    g.add(elevSign);
-
-    const elevBtn = new THREE.Mesh(
-      new THREE.BoxGeometry(0.08, 0.24, 0.16),
-      new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
-    );
-    elevBtn.position.set(23.82, 1.35, oz + 1.45);
-    g.add(elevBtn);
-
-    this.interactables.push({
-      id: `elev_${floor}`,
-      floor,
-      x: 23.2,
-      z: oz,
-      radius: 2.5,
-      getLabel: () => 'E: Asansörü Kullan',
-      isAvailable: () => true,
-      onInteract: () => {
-        this.audio.playPuzzleClick(620);
-        this.elevatorOpen = true;
-        this.exitLock();
-        this.emitSnapshot();
-      },
-    });
+    // Walkable Two-Door East Elevator & Cabin (x = 24.0..27.1, z = oz)
+    this.buildElevatorAssembly(g, floor, oz, wallMat, trimMat);
 
     // Recessed 3-part Corridor Ceiling Fluorescent Fixtures
     const housingMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.35 });
@@ -1336,6 +1335,300 @@ export class HospitalEngine {
     );
     g.add(dust);
     this.dustPoints[floor] = dust;
+  }
+
+  private updateElevatorDisplayCanvas(
+    rig: FloorElevatorRig,
+    label: string,
+    dir: 'up' | 'down' | 'idle'
+  ): void {
+    const key = `${label}_${dir}`;
+    if (rig.lastDisplayKey === key) return;
+    rig.lastDisplayKey = key;
+
+    const ctx = rig.displayCtx;
+    const w = rig.displayCanvas.width;
+    const h = rig.displayCanvas.height;
+    ctx.fillStyle = '#071112';
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.strokeStyle = dir === 'idle' ? '#2dd4bf' : '#f59e0b';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(4, 4, w - 8, h - 8);
+
+    const arrow = dir === 'up' ? '▲' : dir === 'down' ? '▼' : '●';
+    ctx.fillStyle = dir === 'idle' ? '#5eead4' : '#fbbf24';
+    ctx.font = 'bold 46px monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(arrow, 22, h / 2);
+
+    ctx.fillStyle = '#fde68a';
+    ctx.font = 'bold 52px monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(label === 'B' ? 'BODRUM' : `KAT ${label}`, w - 22, h / 2 + 2);
+
+    rig.displayTex.needsUpdate = true;
+  }
+
+  private buildElevatorAssembly(
+    g: THREE.Group,
+    floor: FloorId,
+    oz: number,
+    wallMat: THREE.Material,
+    trimMat: THREE.Material
+  ): void {
+    // Split East outer wall around 2.5m-wide elevator doorway (x = 24.2, z = oz)
+    this.addBox(g, floor, 24.2, 1.7, oz - 6.15, 0.4, 3.4, 9.7, wallMat, true);
+    this.addBox(g, floor, 24.2, 1.7, oz + 6.15, 0.4, 3.4, 9.7, wallMat, true);
+    this.addBox(g, floor, 24.2, 2.975, oz, 0.4, 0.85, 2.6, wallMat, false);
+
+    const steelMat = new THREE.MeshStandardMaterial({
+      color: 0x8f9fa3,
+      metalness: 0.82,
+      roughness: 0.24,
+    });
+    const darkTrimMat = new THREE.MeshStandardMaterial({
+      color: 0x263133,
+      metalness: 0.65,
+      roughness: 0.35,
+    });
+    const cabinWallMat = new THREE.MeshStandardMaterial({
+      color: 0x627075,
+      metalness: 0.68,
+      roughness: 0.32,
+    });
+    const cabinFloorMat = new THREE.MeshStandardMaterial({
+      color: 0x1e2528,
+      metalness: 0.22,
+      roughness: 0.65,
+    });
+    const doorGlassMat = new THREE.MeshStandardMaterial({
+      color: 0xbae6fd,
+      transparent: true,
+      opacity: 0.34,
+      metalness: 0.2,
+      roughness: 0.12,
+    });
+
+    // Brushed-steel elevator portal frame & sill
+    this.addBox(g, floor, 23.98, 1.28, oz - 1.28, 0.34, 2.56, 0.14, steelMat, false);
+    this.addBox(g, floor, 23.98, 1.28, oz + 1.28, 0.34, 2.56, 0.14, steelMat, false);
+    this.addBox(g, floor, 23.98, 2.58, oz, 0.34, 0.14, 2.7, steelMat, false);
+    this.addBox(g, floor, 24.06, 0.015, oz, 0.36, 0.03, 2.48, steelMat, false);
+
+    // Dynamic LED Digital Floor Indicator (shared canvas texture for outer & inner header)
+    const displayCanvas = document.createElement('canvas');
+    displayCanvas.width = 320;
+    displayCanvas.height = 96;
+    const displayCtx = displayCanvas.getContext('2d')!;
+    const displayTex = new THREE.CanvasTexture(displayCanvas);
+    displayTex.anisotropy = this.maxAniso;
+    const displayMat = new THREE.MeshBasicMaterial({ map: displayTex });
+
+    const outerDisplay = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 0.4), displayMat);
+    outerDisplay.position.set(23.79, 2.78, oz);
+    outerDisplay.rotation.y = -Math.PI / 2;
+    g.add(outerDisplay);
+
+    const innerDisplay = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.34), displayMat);
+    innerDisplay.position.set(24.24, 2.34, oz);
+    innerDisplay.rotation.y = Math.PI / 2;
+    g.add(innerDisplay);
+
+    // Exterior Call Button Box (x = 23.83, z = oz + 1.52)
+    const callPlate = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.36, 0.2), darkTrimMat);
+    callPlate.position.set(23.83, 1.28, oz + 1.52);
+    const callLedMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+    const callBtn = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.08), callLedMat);
+    callBtn.position.set(23.81, 1.32, oz + 1.52);
+    const callArrow = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.16, 0.12),
+      makeSignMaterial('▲ ▼', 0.16, 0.12, '#11191b', '#e2e8f0', this.maxAniso)
+    );
+    callArrow.position.set(23.79, 1.18, oz + 1.52);
+    callArrow.rotation.y = -Math.PI / 2;
+    g.add(callPlate, callBtn, callArrow);
+
+    // Two Sliding Double-Door Leaves (x = 24.08)
+    const makeElevDoorLeaf = (isRight: boolean) => {
+      const leaf = new THREE.Group();
+      // Left-side steel slab
+      const slabLeft = new THREE.Mesh(new THREE.BoxGeometry(0.07, 2.48, 0.44), steelMat);
+      slabLeft.position.set(0, 1.24, -0.37);
+      // Right-side steel slab
+      const slabRight = new THREE.Mesh(new THREE.BoxGeometry(0.07, 2.48, 0.44), steelMat);
+      slabRight.position.set(0, 1.24, 0.37);
+      // Top & bottom door rails around glass vision slit
+      const topCap = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.48, 0.3), steelMat);
+      topCap.position.set(0, 2.24, 0);
+      const botCap = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.96, 0.3), steelMat);
+      botCap.position.set(0, 0.48, 0);
+      // Frosted vertical vision slit (lets player see cabin & shaft motion bars!)
+      const slit = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.04, 0.28), doorGlassMat);
+      slit.position.set(0, 1.48, 0);
+      // Rubber meeting edge gasket
+      const gasket = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.48, 0.04), darkTrimMat);
+      gasket.position.set(0, 1.24, isRight ? -0.59 : 0.59);
+      leaf.add(slabLeft, slabRight, topCap, botCap, slit, gasket);
+      return leaf;
+    };
+
+    const doorL = makeElevDoorLeaf(false);
+    doorL.position.set(24.08, 0, oz - 0.61);
+    const doorR = makeElevDoorLeaf(true);
+    doorR.position.set(24.08, 0, oz + 0.61);
+    g.add(doorL, doorR);
+
+    const doorCollider: Collider = {
+      minX: 23.92,
+      maxX: 24.22,
+      minZ: oz - 1.28,
+      maxZ: oz + 1.28,
+      floor,
+      active: true,
+    };
+    this.colliders.push(doorCollider);
+
+    // Shaft Motion Curtain (hidden when idle; visible outside closed doors ONLY while elevator is moving!)
+    const shaftBackdrop = new THREE.Group();
+    shaftBackdrop.visible = false;
+    const shaftWall = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.6, 2.7),
+      new THREE.MeshBasicMaterial({ color: 0x05090b })
+    );
+    shaftWall.position.set(23.96, 1.35, oz);
+    shaftWall.rotation.y = Math.PI / 2;
+    shaftBackdrop.add(shaftWall);
+
+    const shaftBarsGroup = new THREE.Group();
+    const beamMat = new THREE.MeshBasicMaterial({ color: 0x334155 });
+    const shaftGlowMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+    for (let by = -2; by <= 6; by += 0.9) {
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.09, 2.4), beamMat);
+      beam.position.set(23.98, by, oz);
+      const glow = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 0.45), shaftGlowMat);
+      glow.position.set(23.99, by + 0.42, oz);
+      shaftBarsGroup.add(beam, glow);
+    }
+    shaftBackdrop.add(shaftBarsGroup);
+    g.add(shaftBackdrop);
+
+    // Walkable 3D Elevator Cabin (x = 24.20..27.15, z = oz ± 1.56, height = 2.86m)
+    const cabFloor = new THREE.Mesh(new THREE.BoxGeometry(3.05, 0.06, 3.16), cabinFloorMat);
+    cabFloor.position.set(25.68, 0.02, oz);
+    const cabCeil = new THREE.Mesh(new THREE.BoxGeometry(3.05, 0.14, 3.16), trimMat);
+    cabCeil.position.set(25.68, 2.86, oz);
+    const cabLightPanel = new THREE.Mesh(
+      new THREE.BoxGeometry(1.75, 0.04, 1.65),
+      new THREE.MeshBasicMaterial({ color: 0xfef3c7 })
+    );
+    cabLightPanel.position.set(25.68, 2.77, oz);
+    g.add(cabFloor, cabCeil, cabLightPanel);
+
+    const cabinLight = new THREE.PointLight(0xfffbeb, 1.35, 7, 1.4);
+    cabinLight.position.set(25.65, 2.52, oz);
+    g.add(cabinLight);
+
+    // Cabin Solid Enclosure Walls + Colliders
+    this.addBox(g, floor, 27.14, 1.44, oz, 0.2, 2.88, 3.24, cabinWallMat, true);
+    this.addBox(g, floor, 25.68, 1.44, oz - 1.56, 3.05, 2.88, 0.18, cabinWallMat, true);
+    this.addBox(g, floor, 25.68, 1.44, oz + 1.56, 3.05, 2.88, 0.18, cabinWallMat, true);
+
+    // Cabin Handrails & Back Mirror
+    const backRail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 2.4), steelMat);
+    backRail.position.set(26.95, 0.92, oz);
+    const northRail = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.06, 0.06), steelMat);
+    northRail.position.set(25.7, 0.92, oz - 1.4);
+    const southRail = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.06, 0.06), steelMat);
+    southRail.position.set(25.7, 0.92, oz + 1.4);
+    const mirror = new THREE.Mesh(
+      new THREE.BoxGeometry(0.03, 1.15, 1.45),
+      new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.94, roughness: 0.08 })
+    );
+    mirror.position.set(27.01, 1.62, oz);
+    g.add(backRail, northRail, southRail, mirror);
+
+    // Interior Numbered Floor Button Console (South Cabin Wall near Door: x = 24.88, z = oz + 1.44)
+    const consoleFrame = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.95, 0.07), darkTrimMat);
+    consoleFrame.position.set(24.88, 1.32, oz + 1.44);
+    const consoleSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.36, 0.14),
+      makeSignMaterial('KAT TUŞLARI', 0.36, 0.14, '#0b1818', '#7fe0d0', this.maxAniso)
+    );
+    consoleSign.position.set(24.88, 1.7, oz + 1.4);
+    consoleSign.rotation.y = Math.PI;
+    g.add(consoleFrame, consoleSign);
+
+    const activeDotMat = new THREE.MeshBasicMaterial({ color: 0x34d399 });
+    const idleDotMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+    const lockDotMat = new THREE.MeshBasicMaterial({ color: 0x475569 });
+    for (let i = 0; i < 10; i++) {
+      const btnFloor = (10 - i) as FloorId;
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const bx = 24.8 + col * 0.16;
+      const by = 1.54 - row * 0.11;
+      const dotMat = btnFloor === floor ? activeDotMat : btnFloor === 1 ? idleDotMat : lockDotMat;
+      const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.03, 12), dotMat);
+      btn.rotation.x = Math.PI / 2;
+      btn.position.set(bx, by, oz + 1.4);
+      g.add(btn);
+    }
+
+    const rig: FloorElevatorRig = {
+      floor,
+      oz,
+      doorL,
+      doorR,
+      doorCollider,
+      callLedMat,
+      cabinLight,
+      shaftBackdrop,
+      shaftBarsGroup,
+      displayCanvas,
+      displayCtx,
+      displayTex,
+      lastDisplayKey: '',
+    };
+    this.updateElevatorDisplayCanvas(rig, String(floor), 'idle');
+    this.elevators[floor] = rig;
+
+    // Exterior Call Button Interactable (outside cabin)
+    this.interactables.push({
+      id: `elev_call_${floor}`,
+      floor,
+      x: 23.35,
+      z: oz + 0.45,
+      radius: 2.6,
+      getLabel: () => 'E: Asansör Kapısını Aç',
+      isAvailable: () =>
+        this.elevatorPhase === 'idle' && !this.elevatorDoorsTargetOpen && this.player.x < 24.06,
+      onInteract: () => {
+        this.elevatorDoorsTargetOpen = true;
+        this.audio.playElevatorDing();
+        this.audio.playAutoSlidingDoor();
+        this.say('Asansör', 'Çift kapı açılıyor. İçeri girip kat numaralarına basabilirsin.');
+        this.emitSnapshot();
+      },
+    });
+
+    // Interior Floor Panel Interactable (inside cabin)
+    this.interactables.push({
+      id: `elev_panel_${floor}`,
+      floor,
+      x: 25.4,
+      z: oz,
+      radius: 2.8,
+      getLabel: () => 'E: Kat Numarasına Bas (Asansör Paneli)',
+      isAvailable: () => this.elevatorPhase === 'idle' && this.player.x >= 23.95,
+      onInteract: () => {
+        this.audio.playPuzzleClick(620);
+        this.elevatorOpen = true;
+        this.exitLock();
+        this.emitSnapshot();
+      },
+    });
   }
 
   private buildFloorInfrastructure(g: THREE.Group, floor: FloorId, oz: number): void {
@@ -2404,9 +2697,8 @@ export class HospitalEngine {
     g.add(floorMesh);
     this.addBox(g, 10, 0, 3.45, oz, 52, 0.15, 24, ceilMat, false);
 
-    // Outer West & East Walls
+    // Outer West Wall (East end wall is built inside buildElevatorAssembly)
     this.addBox(g, 10, -24.2, 1.7, oz, 0.4, 3.4, 22, wallMat, true);
-    this.addBox(g, 10, 24.2, 1.7, oz, 0.4, 3.4, 22, wallMat, true);
 
     // West Lobby & East Elevator Hall Corridor Side Seals (keeps Kat 10 strictly 5 rooms between x=-21..+21)
     this.addBox(g, 10, -22.6, 1.7, oz - 2, 3.2, 3.4, 0.24, wallMat, true);
@@ -2447,31 +2739,8 @@ export class HospitalEngine {
       });
     });
 
-    // East Elevator Door & Console
-    const elevMat = new THREE.MeshStandardMaterial({ color: 0x7c8a8c, metalness: 0.78, roughness: 0.25 });
-    this.addBox(g, 10, 23.9, 1.25, oz, 0.16, 2.5, 2.2, elevMat, false);
-    const elevSign = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.8, 0.45),
-      makeSignMaterial('ASANSÖR', 1.8, 0.45, '#0b1c1c', '#7fe0d0', this.maxAniso)
-    );
-    elevSign.position.set(23.78, 2.78, oz);
-    elevSign.rotation.y = -Math.PI / 2;
-    g.add(elevSign);
-    this.interactables.push({
-      id: 'elev_10',
-      floor: 10,
-      x: 23.2,
-      z: oz,
-      radius: 2.5,
-      getLabel: () => 'E: Asansörü Kullan',
-      isAvailable: () => true,
-      onInteract: () => {
-        this.audio.playPuzzleClick(620);
-        this.elevatorOpen = true;
-        this.exitLock();
-        this.emitSnapshot();
-      },
-    });
+    // Walkable Two-Door East Elevator & Cabin (Kat 10)
+    this.buildElevatorAssembly(g, 10, oz, wallMat, trimMat);
 
     // Corridor Lights
     const housingMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.35 });
@@ -5137,6 +5406,11 @@ export class HospitalEngine {
       } else if (this.inBasement) {
         (this.scene.background as THREE.Color).setHex(0x050908);
         (this.scene.fog as THREE.FogExp2).color.setHex(0x050908);
+      } else if (this.player.x >= 23.85) {
+        // Loaded inside elevator cabin: ensure doors open so player isn't trapped
+        this.elevatorDoorsTargetOpen = true;
+        this.elevatorOpenAmount = 1;
+        this.syncElevatorRigImmediate(this.currentFloor, 1);
       }
       this.lastSavedAt = d.savedAt;
       this.lastAutoSaveElapsed = this.elapsedSeconds;
@@ -5275,26 +5549,79 @@ export class HospitalEngine {
     this.emitSnapshot();
   }
 
+  private syncElevatorRigImmediate(floor: FloorId, openAmt: number): void {
+    const rig = this.elevators[floor];
+    if (!rig) return;
+    rig.doorL.position.z = rig.oz - 0.61 - openAmt * 1.18;
+    rig.doorR.position.z = rig.oz + 0.61 + openAmt * 1.18;
+    rig.doorCollider.active = openAmt < 0.68;
+    rig.shaftBackdrop.visible = false;
+    rig.callLedMat.color.setHex(openAmt > 0.5 ? 0x4ade80 : 0xfbbf24);
+    this.updateElevatorDisplayCanvas(rig, String(floor), 'idle');
+  }
+
   selectElevatorFloor(targetFloor: FloorId): void {
     if (!this.unlockedFloors.has(targetFloor)) {
       this.audio.playLockedDoor();
       this.say('Asansör', `Kat ${targetFloor} erişimi kilitli! Önce alt katlardaki asansör kartını bul.`);
       return;
     }
-    this.elevatorOpen = false;
-    this.audio.playElevatorRide();
-    this.blackoutOpacity = 1;
-    this.emitSnapshot();
+    this.audio.playPuzzleClick(760);
+    if (!this.inBasement && !this.inInner5139 && targetFloor === this.currentFloor) {
+      this.closeElevator();
+      this.say('Asansör', `Zaten Kat ${targetFloor} seviyesindesin.`);
+      return;
+    }
 
-    setTimeout(() => {
-      if (this.disposed) return;
-      this.setFloor(targetFloor);
-      this.audio.playElevatorDing();
-      this.blackoutOpacity = 0;
-      this.saveGame(true);
-      this.requestPointerLock();
+    this.elevatorOpen = false;
+
+    // Transitioning from Basement back into a hospital floor's elevator cabin
+    if (this.inBasement) {
+      this.audio.playElevatorRide(2.0);
+      this.blackoutOpacity = 1;
       this.emitSnapshot();
-    }, 850);
+      setTimeout(() => {
+        if (this.disposed) return;
+        this.setFloor(targetFloor);
+        const oz = FLOOR_Z[targetFloor];
+        this.player.x = 25.45;
+        this.player.z = oz;
+        this.player.yaw = Math.PI / 2;
+        this.player.pitch = 0;
+        this.elevatorDoorsTargetOpen = true;
+        this.elevatorOpenAmount = 0;
+        this.syncElevatorRigImmediate(targetFloor, 0);
+        this.audio.playElevatorDing();
+        this.audio.playAutoSlidingDoor();
+        this.blackoutOpacity = 0;
+        this.saveGame(true);
+        this.requestPointerLock();
+        this.emitSnapshot();
+      }, 750);
+      return;
+    }
+
+    // Ensure player is inside the elevator cabin before doors close
+    const curOz = FLOOR_Z[this.currentFloor];
+    if (this.player.x < 24.55) {
+      this.player.x = 25.45;
+      this.player.z = THREE.MathUtils.clamp(this.player.z, curOz - 0.9, curOz + 0.9);
+      this.player.yaw = Math.PI / 2;
+    }
+
+    this.elevatorStartFloor = this.currentFloor;
+    this.elevatorDestFloor = targetFloor;
+    this.elevatorDisplayFloor = this.currentFloor;
+    this.elevatorSwitchedMidRide = false;
+    this.elevatorRideTimer = 0;
+    const floorsDiff = Math.max(1, Math.abs(targetFloor - this.currentFloor));
+    this.elevatorRideDuration = Math.min(4.2, Math.max(1.75, floorsDiff * 0.46));
+
+    this.elevatorDoorsTargetOpen = false;
+    this.elevatorPhase = 'closing';
+    this.audio.playAutoSlidingDoor();
+    this.requestPointerLock();
+    this.emitSnapshot();
   }
 
   selectBasementElevator(): void {
@@ -5303,20 +5630,32 @@ export class HospitalEngine {
       this.say('Bodrum Erişimi Kapalı', 'Önce Oda 5139’un derinliğine inmelisin.');
       return;
     }
+    this.audio.playPuzzleClick(700);
+    if (this.inBasement) {
+      this.closeElevator();
+      return;
+    }
     this.elevatorOpen = false;
-    this.audio.playElevatorRide();
-    this.blackoutOpacity = 1;
-    this.emitSnapshot();
 
-    setTimeout(() => {
-      if (this.disposed) return;
-      this.enterBasement(false);
-      this.audio.playElevatorDing();
-      this.blackoutOpacity = 0;
-      this.saveGame(true);
-      this.requestPointerLock();
-      this.emitSnapshot();
-    }, 850);
+    const curOz = FLOOR_Z[this.currentFloor];
+    if (this.player.x < 24.55) {
+      this.player.x = 25.45;
+      this.player.z = THREE.MathUtils.clamp(this.player.z, curOz - 0.9, curOz + 0.9);
+      this.player.yaw = Math.PI / 2;
+    }
+
+    this.elevatorStartFloor = this.currentFloor;
+    this.elevatorDestFloor = 'B';
+    this.elevatorDisplayFloor = this.currentFloor;
+    this.elevatorSwitchedMidRide = false;
+    this.elevatorRideTimer = 0;
+    this.elevatorRideDuration = Math.min(4.0, Math.max(2.0, this.currentFloor * 0.36));
+
+    this.elevatorDoorsTargetOpen = false;
+    this.elevatorPhase = 'closing';
+    this.audio.playAutoSlidingDoor();
+    this.requestPointerLock();
+    this.emitSnapshot();
   }
 
   chooseConfrontation(choice: 'defy' | 'plead'): void {
@@ -5474,11 +5813,57 @@ export class HospitalEngine {
     this.say('PDA Tarama', `${label} — ${relDir}, yaklaşık ${Math.max(1, Math.round(nearestDist))} metre uzaklıkta.`);
   }
 
+  private switchFloorInsideElevator(floor: FloorId): void {
+    const prevOz = FLOOR_Z[this.currentFloor];
+    const zOffset = THREE.MathUtils.clamp(this.player.z - prevOz, -1.05, 1.05);
+    const keptX = THREE.MathUtils.clamp(this.player.x, 24.55, 26.65);
+
+    this.inInner5139 = false;
+    this.inBasement = false;
+    this.currentFloor = floor;
+    const newOz = FLOOR_Z[floor];
+
+    Object.entries(this.floorGroups).forEach(([k, grp]) => {
+      grp.visible = Number(k) === floor;
+    });
+
+    this.player.x = keptX;
+    this.player.z = newOz + zOffset;
+    this.outsideHospital = false;
+
+    const stalkerActive = floor >= 2 && floor <= 9;
+    this.stalker.group.visible = stalkerActive;
+    if (stalkerActive) {
+      this.stalker.floor = floor;
+      this.stalker.x = -8;
+      this.stalker.z = newOz;
+      this.stalker.chasing = false;
+      this.stalker.patrolSpeed = 1.3 + Math.min(6, floor - 2) * 0.14;
+      this.stalker.chaseSpeed = 2.05 + Math.min(6, floor - 2) * 0.16;
+    }
+
+    // Keep new floor's elevator doors closed until arrival completes
+    this.syncElevatorRigImmediate(floor, this.elevatorOpenAmount);
+    const rig = this.elevators[floor];
+    if (rig) {
+      rig.shaftBackdrop.visible = this.elevatorPhase === 'moving';
+    }
+
+    this.audio.setFloorAtmosphere(floor);
+    this.updateDayNightAtmosphere(0.016);
+  }
+
   private setFloor(floor: FloorId, instant = false): void {
     if (this.isHiding) this.exitHide();
     this.inInner5139 = false;
     this.inBasement = false;
     this.currentFloor = floor;
+    this.elevatorPhase = 'idle';
+    this.elevatorDoorsTargetOpen = false;
+    this.elevatorOpenAmount = 0;
+    this.elevatorDisplayFloor = floor;
+    this.elevatorVerticalOffset = 0;
+    this.syncElevatorRigImmediate(floor, 0);
     const oz = FLOOR_Z[floor];
 
     // Toggle floor group visibility for 60fps performance
@@ -6012,6 +6397,20 @@ export class HospitalEngine {
     } else if (e.code === 'KeyM') {
       e.preventDefault();
       this.toggleMute();
+    } else if (
+      this.elevatorPhase === 'idle' &&
+      !this.inBasement &&
+      !this.inInner5139 &&
+      this.player.x >= 23.95
+    ) {
+      if (e.code >= 'Digit1' && e.code <= 'Digit9') {
+        const f = Number(e.code.replace('Digit', '')) as FloorId;
+        this.selectElevatorFloor(f);
+      } else if (e.code === 'Digit0') {
+        this.selectElevatorFloor(10);
+      } else if (e.code === 'KeyB') {
+        this.selectBasementElevator();
+      }
     }
   }
 
@@ -6381,6 +6780,168 @@ export class HospitalEngine {
         sr.statusLightMat.color.setHex(isOut ? 0x4ade80 : 0xf59e0b);
       }
 
+      // Two-Door Walkable Hospital Elevator & Realistic Ride Simulation
+      if (!this.inBasement && !this.inInner5139) {
+        const rig = this.elevators[this.currentFloor];
+        if (rig) {
+          this.elevatorOpenAmount = THREE.MathUtils.damp(
+            this.elevatorOpenAmount,
+            this.elevatorDoorsTargetOpen ? 1 : 0,
+            5.8,
+            dt
+          );
+          rig.doorL.position.z = rig.oz - 0.61 - this.elevatorOpenAmount * 1.18;
+          rig.doorR.position.z = rig.oz + 0.61 + this.elevatorOpenAmount * 1.18;
+          rig.doorCollider.active =
+            this.elevatorPhase === 'closing' ||
+            this.elevatorPhase === 'moving' ||
+            this.elevatorOpenAmount < 0.68;
+          if (
+            (this.elevatorPhase === 'closing' || this.elevatorPhase === 'moving') &&
+            this.player.x < 24.55
+          ) {
+            this.player.x = 24.55;
+          }
+
+          if (this.elevatorPhase === 'closing') {
+            this.elevatorRideTimer += dt;
+            rig.callLedMat.color.setHex(0xf59e0b);
+            if (this.elevatorOpenAmount < 0.06 || this.elevatorRideTimer >= 0.65) {
+              this.elevatorOpenAmount = 0;
+              rig.doorL.position.z = rig.oz - 0.61;
+              rig.doorR.position.z = rig.oz + 0.61;
+              rig.doorCollider.active = true;
+              rig.shaftBackdrop.visible = true;
+              this.elevatorPhase = 'moving';
+              this.elevatorRideTimer = 0;
+              this.elevatorShaftScroll = 0;
+              this.audio.playElevatorRide(this.elevatorRideDuration);
+              this.emitSnapshot();
+            }
+          } else if (this.elevatorPhase === 'moving') {
+            this.elevatorRideTimer += dt;
+            const p = Math.min(1, this.elevatorRideTimer / this.elevatorRideDuration);
+            // Smooth ease-in-out S-curve for travel
+            const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+
+            const destNumeric = this.elevatorDestFloor === 'B' ? 0 : this.elevatorDestFloor;
+            const goingUp = destNumeric > this.elevatorStartFloor;
+            const dirSign = goingUp ? 1 : -1;
+
+            // Realistic elevator G-surge at start/stop + subtle cabin mechanical hum vibration
+            const startSurge =
+              this.elevatorRideTimer < 0.42
+                ? Math.sin((this.elevatorRideTimer / 0.42) * Math.PI) * -0.022 * dirSign
+                : 0;
+            const remaining = this.elevatorRideDuration - this.elevatorRideTimer;
+            const stopSurge =
+              remaining < 0.42
+                ? Math.sin((Math.max(0, remaining) / 0.42) * Math.PI) * 0.026 * dirSign
+                : 0;
+            const rumble =
+              (Math.sin(this.elapsedSeconds * 68) * 0.0024 +
+                Math.sin(this.elapsedSeconds * 29) * 0.0018) *
+              Math.sin(p * Math.PI);
+            this.elevatorVerticalOffset = startSurge + stopSurge + rumble;
+
+            // Scroll shaft structural bars behind door vision slits
+            const speedCurve = Math.sin(p * Math.PI);
+            this.elevatorShaftScroll += dt * (2.2 + 5.8 * speedCurve) * (goingUp ? -1 : 1);
+            rig.shaftBarsGroup.position.y = ((this.elevatorShaftScroll % 0.9) + 0.9) % 0.9;
+
+            // Live floor counter ticking one floor at a time
+            const rawNum = Math.round(
+              THREE.MathUtils.lerp(this.elevatorStartFloor, destNumeric, ease)
+            );
+            const nextDisplay: FloorId | 'B' =
+              rawNum <= 0 ? 'B' : (Math.max(1, Math.min(10, rawNum)) as FloorId);
+            if (nextDisplay !== this.elevatorDisplayFloor) {
+              this.elevatorDisplayFloor = nextDisplay;
+              this.audio.playElevatorFloorTick(goingUp);
+              this.emitSnapshot();
+            }
+
+            const dirState = goingUp ? 'up' : 'down';
+            this.updateElevatorDisplayCanvas(rig, String(this.elevatorDisplayFloor), dirState);
+            rig.callLedMat.color.setHex(
+              Math.sin(this.elapsedSeconds * 12) > 0 ? 0xfbbf24 : 0x78350f
+            );
+
+            // Switch world seamlessly behind closed doors just before arrival
+            if (p >= 0.85 && !this.elevatorSwitchedMidRide && this.elevatorDestFloor !== 'B') {
+              this.elevatorSwitchedMidRide = true;
+              this.switchFloorInsideElevator(this.elevatorDestFloor);
+            }
+
+            // Arrival & doors opening
+            if (p >= 1) {
+              this.elevatorVerticalOffset = 0;
+              rig.shaftBackdrop.visible = false;
+              this.audio.playElevatorDing();
+
+              if (this.elevatorDestFloor === 'B') {
+                this.elevatorPhase = 'idle';
+                this.elevatorDoorsTargetOpen = false;
+                this.blackoutOpacity = 0.85;
+                this.enterBasement(false);
+                this.saveGame(true);
+                setTimeout(() => {
+                  if (!this.disposed) {
+                    this.blackoutOpacity = 0;
+                    this.emitSnapshot();
+                  }
+                }, 400);
+              } else {
+                const arrivedFloor = this.elevatorDestFloor;
+                this.elevatorDisplayFloor = arrivedFloor;
+                this.elevatorPhase = 'arrived_opening';
+                this.elevatorRideTimer = 0;
+                this.elevatorDoorsTargetOpen = true;
+                this.audio.playAutoSlidingDoor();
+                const destRig = this.elevators[arrivedFloor];
+                if (destRig) {
+                  destRig.shaftBackdrop.visible = false;
+                  this.updateElevatorDisplayCanvas(destRig, String(arrivedFloor), 'idle');
+                }
+                const meta = FLOOR_META[arrivedFloor];
+                this.say(
+                  meta.name,
+                  `${meta.subtitle} — Kapılar açılıyor, çıkış yapabilirsin.`
+                );
+                this.saveGame(true);
+                this.emitSnapshot();
+              }
+            }
+          } else if (this.elevatorPhase === 'arrived_opening') {
+            this.elevatorRideTimer += dt;
+            // Gentle arrival suspension settle
+            this.elevatorVerticalOffset =
+              this.elevatorRideTimer < 0.35
+                ? Math.sin((this.elevatorRideTimer / 0.35) * Math.PI) * -0.014
+                : 0;
+            rig.callLedMat.color.setHex(0x4ade80);
+            if (this.elevatorOpenAmount > 0.92 || this.elevatorRideTimer > 0.75) {
+              this.elevatorVerticalOffset = 0;
+              this.elevatorPhase = 'idle';
+              this.emitSnapshot();
+            }
+          } else {
+            this.elevatorVerticalOffset = 0;
+            rig.shaftBackdrop.visible = false;
+            rig.callLedMat.color.setHex(this.elevatorDoorsTargetOpen ? 0x4ade80 : 0xfbbf24);
+            this.updateElevatorDisplayCanvas(rig, String(this.currentFloor), 'idle');
+            // Auto-close elevator doors after player walks away down the corridor
+            if (this.elevatorDoorsTargetOpen && !this.elevatorOpen && this.player.x < 20.6) {
+              this.elevatorDoorsTargetOpen = false;
+              this.audio.playAutoSlidingDoor();
+              this.emitSnapshot();
+            }
+          }
+        }
+      } else {
+        this.elevatorVerticalOffset = 0;
+      }
+
       // Flashlight battery & eerie flicker
       if (this.flashlightOn && !this.isHiding) {
         this.flashlightBattery = Math.max(12, this.flashlightBattery - dt * 0.25);
@@ -6641,7 +7202,11 @@ export class HospitalEngine {
     const sy = (Math.random() - 0.5) * this.shakeIntensity;
     this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 0.12);
 
-    this.camera.position.set(this.player.x + sx, 1.62 + this.playerY + bobOffset + sy, this.player.z);
+    this.camera.position.set(
+      this.player.x + sx,
+      1.62 + this.playerY + bobOffset + sy + this.elevatorVerticalOffset,
+      this.player.z
+    );
     this.camera.rotation.set(this.player.pitch, this.player.yaw, this.cameraRoll, 'YXZ');
 
     // Auto-save progress periodically (every 20s)
@@ -6670,9 +7235,10 @@ export class HospitalEngine {
     const dz = this.player.z - st.z;
     const dist = Math.hypot(dx, dz);
 
-    // Calm night-watch detection
+    // Calm night-watch detection (never catches player inside elevator cabin)
+    const inElevator = this.player.x >= 23.9 || this.elevatorPhase !== 'idle';
     const inSameCorridor = Math.abs(this.player.z - FLOOR_Z[this.currentFloor]) < 2.4;
-    const canSee = !this.isHiding && dist < (this.flashlightOn ? 9.0 : 4.5) && inSameCorridor;
+    const canSee = !this.isHiding && !inElevator && dist < (this.flashlightOn ? 9.0 : 4.5) && inSameCorridor;
 
     if (canSee) {
       if (!st.chasing && st.alertCooldown <= 0) {
@@ -6681,14 +7247,14 @@ export class HospitalEngine {
         this.say('Gece Bekçisi', 'Ziyaret saati bitti! İstersen bir odaya geçip dolapta bekle.');
       }
       st.chasing = true;
-    } else if (this.isHiding || dist > 13) {
+    } else if (this.isHiding || inElevator || dist > 13) {
       st.chasing = false;
     }
 
     if (st.chasing) {
       const sp = st.chaseSpeed * dt;
       if (dist > 0.05) {
-        st.x += (dx / dist) * sp;
+        st.x = Math.min(22.2, st.x + (dx / dist) * sp);
         st.z += (dz / dist) * sp;
       }
       st.group.rotation.y = Math.atan2(dx, dz);
@@ -6712,7 +7278,7 @@ export class HospitalEngine {
     this.stalkerDanger = 0;
 
     // Gentle escort back to elevator hall if intercepted without hiding
-    if (!this.isHiding && dist < 1.1) {
+    if (!this.isHiding && !inElevator && dist < 1.1) {
       this.audio.playDoorUnlock();
       this.blackoutOpacity = 0.85;
       this.stalker.chasing = false;
@@ -6798,6 +7364,19 @@ export class HospitalEngine {
       emergencyCodeActive: this.emergencyCodeActive,
       muted: this.audio.isMuted(),
       elevatorOpen: this.elevatorOpen,
+      elevatorPhase: this.elevatorPhase,
+      elevatorDisplayFloor: this.elevatorDisplayFloor,
+      elevatorTargetFloor:
+        this.elevatorPhase === 'idle' ? null : this.elevatorDestFloor,
+      elevatorDirection:
+        this.elevatorPhase === 'moving' || this.elevatorPhase === 'closing'
+          ? (this.elevatorDestFloor === 'B' ? -1 : this.elevatorDestFloor) >
+            this.elevatorStartFloor
+            ? 'up'
+            : 'down'
+          : 'idle',
+      elevatorDoorsOpen: this.elevatorDoorsTargetOpen,
+      inElevatorCabin: !this.inBasement && !this.inInner5139 && this.player.x >= 23.95,
       journalOpen: this.journalOpen,
       activePuzzle: this.activePuzzle,
       touchDevice: this.touchDevice,

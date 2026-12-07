@@ -276,6 +276,37 @@ export default function App() {
             )}
           </div>
 
+          {/* Live Elevator Ride Floor Indicator */}
+          {(snap.elevatorPhase === 'closing' || snap.elevatorPhase === 'moving') && (
+            <div className="pointer-events-none fixed left-1/2 top-24 z-20 -translate-x-1/2 rounded-xl border-2 border-[#f59e0b]/70 bg-[#080d0e]/92 px-5 py-2.5 text-center shadow-[0_0_25px_rgba(245,158,11,0.35)] sm:top-28">
+              <div className="text-[10px] font-bold tracking-[0.22em] text-[#fbbf24] uppercase">
+                {snap.elevatorPhase === 'closing' ? 'Kapılar Kapanıyor' : 'Asansör Hareket Halinde'}
+              </div>
+              <div className="font-mono-num mt-0.5 flex items-center justify-center gap-2.5 text-lg font-black text-[#fde68a] sm:text-xl">
+                <span>
+                  {snap.elevatorDisplayFloor === 'B'
+                    ? 'BODRUM'
+                    : `KAT ${snap.elevatorDisplayFloor}`}
+                </span>
+                <span className="animate-pulse text-[#fbbf24]">
+                  {snap.elevatorDirection === 'up'
+                    ? '▲'
+                    : snap.elevatorDirection === 'down'
+                    ? '▼'
+                    : '●'}
+                </span>
+                {snap.elevatorTargetFloor !== null && (
+                  <span className="text-sm font-semibold text-[#7fe0d0]">
+                    →{' '}
+                    {snap.elevatorTargetFloor === 'B'
+                      ? 'BODRUM'
+                      : `KAT ${snap.elevatorTargetFloor}`}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Center Crosshair */}
           {!snap.paused && (
             <div className="pointer-events-none fixed left-1/2 top-1/2 z-20 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/60" />
