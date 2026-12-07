@@ -8,6 +8,10 @@ interface IntroTrailerOverlayProps {
 const PORTRAIT_TRAILER = './assets/aistudio/fragman_dikey_yuksek_kalite_0f20a3eb.mp4';
 const LANDSCAPE_TRAILER = './assets/aistudio/fragman_yatay_yuksek_kalite_544b4dbe.mp4';
 
+// Pure 1x1 black PNG poster prevents Android WebView from ever showing its default grey play-button poster
+const BLACK_POSTER =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
 export const IntroTrailerOverlay: React.FC<IntroTrailerOverlayProps> = ({ onFinish }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const savedTimeRef = useRef<number>(0);
@@ -16,8 +20,9 @@ export const IntroTrailerOverlay: React.FC<IntroTrailerOverlayProps> = ({ onFini
   const [isPortrait, setIsPortrait] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerHeight > window.innerWidth : false
   );
-  const [isMuted, setIsMuted] = useState<boolean>(false);
-  const isMutedRef = useRef<boolean>(false);
+  const [isMuted, setIsMuted] = useState<boolean>(true);
+  const isMutedRef = useRef<boolean>(true);
+  const [isFrameVisible, setIsFrameVisible] = useState<boolean>(false);
   const [needsTapToPlay, setNeedsTapToPlay] = useState<boolean>(false);
   const [progress, setProgress] = useState<number>(0);
   const [exiting, setExiting] = useState<boolean>(false);
@@ -40,6 +45,7 @@ export const IntroTrailerOverlay: React.FC<IntroTrailerOverlayProps> = ({ onFini
       setIsPortrait((prev) => {
         if (prev !== nextPortrait && videoRef.current) {
           savedTimeRef.current = videoRef.current.currentTime || 0;
+          setIsFrameVisible(false);
         }
         return nextPortrait;
       });
@@ -53,13 +59,16 @@ export const IntroTrailerOverlay: React.FC<IntroTrailerOverlayProps> = ({ onFini
     };
   }, []);
 
-  // Attempt unmuted autoplay first; gracefully fall back to muted autoplay if browser blocks sound
+  // Start playback smoothly without triggering WebView's blocked-autoplay placeholder icon
   useEffect(() => {
     const v = videoRef.current;
     if (!v) return;
 
     let cancelled = false;
+    setIsFrameVisible(false);
+
     const startPlayback = async () => {
+      // First attempt unmuted only if user already unmuted; otherwise start muted for instant autoplay on Android/iOS/Desktop
       v.muted = isMutedRef.current;
       try {
         await v.play();
@@ -92,6 +101,11 @@ export const IntroTrailerOverlay: React.FC<IntroTrailerOverlayProps> = ({ onFini
     }
   };
 
+  const handlePlaying = () => {
+    setNeedsTapToPlay(false);
+    setIsFrameVisible(true);
+  };
+
   const handleToggleMute = () => {
     const v = videoRef.current;
     if (!v) return;
@@ -100,7 +114,12 @@ export const IntroTrailerOverlay: React.FC<IntroTrailerOverlayProps> = ({ onFini
     isMutedRef.current = nextMuted;
     setIsMuted(nextMuted);
     if (v.paused) {
-      v.play().then(() => setNeedsTapToPlay(false)).catch(() => {});
+      v.play()
+        .then(() => {
+          setNeedsTapToPlay(false);
+          setIsFrameVisible(true);
+        })
+        .catch(() => {});
     }
   };
 
@@ -111,41 +130,69 @@ export const IntroTrailerOverlay: React.FC<IntroTrailerOverlayProps> = ({ onFini
     isMutedRef.current = false;
     setIsMuted(false);
     v.play()
-      .then(() => setNeedsTapToPlay(false))
+      .then(() => {
+        setNeedsTapToPlay(false);
+        setIsFrameVisible(true);
+      })
       .catch(() => {
         v.muted = true;
         isMutedRef.current = true;
         setIsMuted(true);
-        v.play().then(() => setNeedsTapToPlay(false)).catch(() => {});
+        v.play()
+          .then(() => {
+            setNeedsTapToPlay(false);
+            setIsFrameVisible(true);
+          })
+          .catch(() => {});
       });
   };
 
   const handleTimeUpdate = () => {
     const v = videoRef.current;
     if (!v || !v.duration) return;
+    if (!isFrameVisible && v.currentTime > 0.02) {
+      setIsFrameVisible(true);
+    }
     setProgress(Math.min(100, Math.max(0, (v.currentTime / v.duration) * 100)));
     savedTimeRef.current = v.currentTime;
   };
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-center justify-center bg-black transition-opacity duration-300 ${
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-[#040708] transition-opacity duration-300 ${
         exiting ? 'opacity-0' : 'opacity-100'
       }`}
     >
+      {/* Subtle dark backdrop while first frame buffers (hides native WebView placeholder completely) */}
+      {!isFrameVisible && !needsTapToPlay && (
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-[#040708]">
+          <div className="h-9 w-9 animate-spin rounded-full border-2 border-[#f97316]/30 border-t-[#f97316]" />
+        </div>
+      )}
+
       <video
         ref={videoRef}
         key={videoSrc}
         src={videoSrc}
+        poster={BLACK_POSTER}
         autoPlay
         playsInline
         preload="auto"
         muted={isMuted}
+        controls={false}
+        disablePictureInPicture
+        disableRemotePlayback
         onLoadedMetadata={handleLoadedMetadata}
+        onPlaying={handlePlaying}
         onTimeUpdate={handleTimeUpdate}
         onEnded={completeTrailer}
         onError={completeTrailer}
-        className="h-full w-full object-contain"
+        onClick={() => {
+          if (isMuted) handleToggleMute();
+        }}
+        className={`h-full w-full object-contain transition-opacity duration-300 ${
+          isFrameVisible ? 'opacity-100' : 'opacity-0'
+        }`}
       />
 
       {/* Fallback play button if device blocks both unmuted & muted autoplay */}
@@ -153,7 +200,7 @@ export const IntroTrailerOverlay: React.FC<IntroTrailerOverlayProps> = ({ onFini
         <button
           type="button"
           onClick={handleManualPlay}
-          className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/70 text-white"
+          className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#040708]/90 text-white"
         >
           <span className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#f97316] bg-[#ea580c]/90 shadow-[0_0_30px_rgba(249,115,22,0.7)]">
             <Play className="h-7 w-7 fill-current pl-0.5" />
