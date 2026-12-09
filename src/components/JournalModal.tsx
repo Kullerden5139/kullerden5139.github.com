@@ -101,10 +101,10 @@ export const JournalModal: React.FC<JournalModalProps> = ({
         {/* Kaçırılmaması Gereken Anahtarlar */}
         <div className="mb-5">
           <h3 className="text-sm font-semibold text-[#e2ecea]">
-            Kaçırılmaması Gereken Anahtarlar ({keys.filter((k) => k.found).length}/10)
+            Kaçırılmaması Gereken Anahtarlar ({keys.filter((k) => k.found).length}/{keys.length})
           </h3>
           <p className="mt-0.5 text-xs text-[#839c99]">
-            Her kattaki gizli kapının arkasında saklıdır. 10. kattaki son teras tahliye kapısı için tamamı şarttır.
+            Her kattaki gizli kapının arkasında saklıdır. 11. kattaki son teras tahliye kapısı için tamamı şarttır.
           </p>
           <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
             {keys.map((k) => (

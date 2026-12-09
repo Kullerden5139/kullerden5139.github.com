@@ -10,6 +10,15 @@ interface PuzzleModalProps {
   onSound: (type: SoundEffectKind, pitch?: number) => void;
 }
 
+const LAB_SYNTHESIS_TARGETS = [3, 2, 4, 1] as const;
+const LAB_SYNTHESIS_START = [1, 3, 1, 2] as const;
+const LAB_TUBES = [
+  { name: 'Kan pH', code: 'A1', color: '#22d3ee', barCls: 'bg-cyan-400', link: 'Etkiler: #1 + #2' },
+  { name: 'Kriyo Soğutma', code: 'B2', color: '#38bdf8', barCls: 'bg-sky-400', link: 'Etkiler: #2 + #3' },
+  { name: 'Serum Dozu', code: 'C3', color: '#34d399', barCls: 'bg-emerald-400', link: 'Etkiler: #3 + #4' },
+  { name: 'Santrifüj', code: 'D4', color: '#a78bfa', barCls: 'bg-violet-400', link: 'Yalnızca #4' },
+] as const;
+
 type PipeType = 'I' | 'L' | 'T';
 interface PipeCell {
   type: PipeType;
@@ -248,20 +257,15 @@ const SLIDING_BOLT_BOARDS: BoltBlock[][] = [
     { r: 4, c: 0, len: 2, dir: 'v' },
     { r: 2, c: 3, len: 2, dir: 'v' },
   ],
-  // Variant 4 (32 moves - Basement Final Chamber Lock)
+  // Variant 4 (5 moves - Simplified Basement Final Chamber Lock 15/15)
   [
-    { r: 2, c: 1, len: 2, dir: 'h', target: true },
-    { r: 0, c: 4, len: 3, dir: 'v' },
-    { r: 3, c: 0, len: 2, dir: 'v' },
-    { r: 2, c: 3, len: 2, dir: 'v' },
-    { r: 1, c: 1, len: 2, dir: 'h' },
-    { r: 4, c: 3, len: 2, dir: 'v' },
-    { r: 5, c: 0, len: 2, dir: 'h' },
-    { r: 0, c: 0, len: 3, dir: 'h' },
-    { r: 3, c: 2, len: 2, dir: 'v' },
+    { r: 2, c: 0, len: 2, dir: 'h', target: true },
+    { r: 1, c: 2, len: 3, dir: 'v' },
+    { r: 4, c: 2, len: 2, dir: 'h' },
+    { r: 1, c: 4, len: 2, dir: 'v' },
     { r: 3, c: 4, len: 2, dir: 'h' },
-    { r: 4, c: 4, len: 2, dir: 'h' },
-    { r: 5, c: 4, len: 2, dir: 'h' },
+    { r: 0, c: 3, len: 2, dir: 'h' },
+    { r: 5, c: 3, len: 2, dir: 'h' },
   ],
 ];
 
@@ -463,20 +467,29 @@ function traceLaserBeam(
 }
 
 function generateSolvableRings(count: number): number[] {
+  if (count === 4) {
+    // 11/15 Kolaylaştırılmış 4'lü halka: 90° adımlar (0,2,4,6), sadece idx ve (idx+1)%4 döner, 2-4 tıkta çözülür
+    const arr: number[] = [0, 0, 0, 0];
+    for (let k = 0; k < 4; k++) {
+      const idx = Math.floor(Math.random() * 4);
+      arr[idx] = (arr[idx] + 6) % 8;
+      arr[(idx + 1) % 4] = (arr[(idx + 1) % 4] + 6) % 8;
+    }
+    if (arr.every((v) => v === 0)) {
+      return [6, 4, 6, 0];
+    }
+    return arr;
+  }
   const arr = Array(count).fill(0);
-  const clicks = count === 4 ? 13 : 9;
+  const clicks = 9;
   for (let k = 0; k < clicks; k++) {
     const idx = Math.floor(Math.random() * count);
     arr[idx] = (arr[idx] + 1) % 8;
     arr[(idx + 1) % count] = (arr[(idx + 1) % count] + 1) % 8;
-    if (count === 4) {
-      arr[(idx + 3) % count] = (arr[(idx + 3) % count] + 1) % 8;
-    }
   }
   if (arr.every((v) => v === 0)) {
     arr[0] = (arr[0] + 1) % 8;
     arr[1] = (arr[1] + 1) % 8;
-    if (count === 4) arr[3] = (arr[3] + 1) % 8;
   }
   return arr;
 }
@@ -741,6 +754,10 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
     };
   }, [balanceSpec, weightZones]);
 
+  // 12. Kat 10 Laboratuvar: 5139 Bio-Reagent & Centrifuge Synthesis (coupled mod-5 valves)
+  const [labLevels, setLabLevels] = useState<number[]>(() => [...LAB_SYNTHESIS_START]);
+  const [labHistory, setLabHistory] = useState<number[][]>([]);
+
   // Handlers
   const handlePipeRotate = (idx: number) => {
     if (solvedAnim) return;
@@ -801,12 +818,10 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
   const handleRingClick = (idx: number) => {
     if (solvedAnim) return;
     setRingHistory((h) => [...h, rings]);
+    const step = ringCount === 4 ? 2 : 1;
     const next = [...rings];
-    next[idx] = (next[idx] + 1) % 8;
-    next[(idx + 1) % ringCount] = (next[(idx + 1) % ringCount] + 1) % 8;
-    if (ringCount === 4) {
-      next[(idx + 3) % ringCount] = (next[(idx + 3) % ringCount] + 1) % 8;
-    }
+    next[idx] = (next[idx] + step) % 8;
+    next[(idx + 1) % ringCount] = (next[(idx + 1) % ringCount] + step) % 8;
     setRings(next);
     setStatusMsg('');
     onSound('gear', 350 + idx * 65);
@@ -878,6 +893,23 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
     });
     if (balanceSpec.leftFixed + leftExtra === rightTotal) {
       triggerSuccess(`Pirinç terazi ${rightTotal} kg’da tam dengeye oturdu!`);
+    }
+  };
+
+  const handleLabValveClick = (idx: number) => {
+    if (solvedAnim) return;
+    setLabHistory((h) => [...h, labLevels]);
+    const next = [...labLevels];
+    next[idx] = (next[idx] + 1) % 5;
+    if (idx < 3) {
+      next[idx + 1] = (next[idx + 1] + 1) % 5;
+    }
+    setLabLevels(next);
+    setStatusMsg('');
+    onSound('pipe', 390 + idx * 55 + next[idx] * 25);
+
+    if (next.every((v, i) => v === LAB_SYNTHESIS_TARGETS[i])) {
+      triggerSuccess('5139 Biyo-Serum başarıyla sentezlendi! Laboratuvar kasası ve Kat 11 erişimi açıldı.');
     }
   };
 
@@ -1793,7 +1825,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
               </div>
               <span className="text-center text-xs text-[#a8957e]">
                 {ringCount === 4
-                  ? '4’lü kenetli halka: Bir halkayı çevirmek komşu iki halkayı da +45° döndürür.'
+                  ? '4’lü kolay kenetli halka: Bir halkayı çevirmek yalnızca bir sonraki halkayı da +90° döndürür.'
                   : '3’lü kenetli halka: Bir halkayı çevirmek bir sonraki halkayı da +45° döndürür.'}
               </span>
             </div>
@@ -2033,6 +2065,122 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
               </div>
             </div>
           )}
+
+          {/* 12. Kat 10 Laboratuvar: 5139 Bio-Reagent Synthesis */}
+          {puzzle.kind === 'lab_synthesis' && (
+            <div className="flex w-full flex-col items-center gap-4">
+              <div className="flex w-full items-center justify-between px-1 font-mono-num text-xs text-[#a5f3fc]">
+                <span>
+                  Kalibre Tüp:{' '}
+                  {labLevels.filter((v, i) => v === LAB_SYNTHESIS_TARGETS[i]).length}/4
+                </span>
+                <span className="text-[#86efac]">
+                  Hedef Seviyeler: [{LAB_SYNTHESIS_TARGETS.join(' · ')}]
+                </span>
+                <span>Hamle: {labHistory.length}</span>
+              </div>
+
+              <div className="grid w-full grid-cols-2 gap-3 sm:grid-cols-4">
+                {LAB_TUBES.map((tube, idx) => {
+                  const val = labLevels[idx];
+                  const target = LAB_SYNTHESIS_TARGETS[idx];
+                  const matched = val === target;
+                  const fillPct = (val / 4) * 100;
+                  const targetBottomPct = (target / 4) * 100;
+
+                  return (
+                    <div
+                      key={tube.code}
+                      className={`flex flex-col items-center rounded-xl border-2 p-3 transition-colors ${
+                        matched
+                          ? 'border-[#34d399] bg-[#072620]'
+                          : 'border-[#1e3a44] bg-[#081317]'
+                      }`}
+                    >
+                      <div className="flex w-full items-center justify-between text-[11px] font-bold">
+                        <span className="text-[#cffafe]">{tube.name}</span>
+                        <span className="font-mono-num text-[#67e8f9]">
+                          {val}/{target}
+                        </span>
+                      </div>
+
+                      {/* Glass Graduated Cylinder Gauge */}
+                      <div className="relative my-2.5 h-32 w-12 overflow-hidden rounded-b-full rounded-t-md border-2 border-[#38606c] bg-[#040a0c]">
+                        <div
+                          className={`absolute inset-x-0 bottom-0 transition-all duration-300 ${
+                            matched ? 'bg-emerald-400/85' : `${tube.barCls}/75`
+                          }`}
+                          style={{ height: `${fillPct}%` }}
+                        />
+                        {/* Scale ticks 1..4 */}
+                        {[1, 2, 3, 4].map((tick) => (
+                          <div
+                            key={tick}
+                            className="pointer-events-none absolute inset-x-0 border-t border-white/15"
+                            style={{ bottom: `${(tick / 4) * 100}%` }}
+                          />
+                        ))}
+                        {/* Dashed Target Line */}
+                        <div
+                          className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-[#fde047]"
+                          style={{ bottom: `${targetBottomPct}%` }}
+                        />
+                      </div>
+
+                      <div className="mb-2 text-[10px] font-medium text-[#7dd3fc]">
+                        {tube.link}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleLabValveClick(idx)}
+                        className={`w-full rounded-lg border py-2 text-xs font-bold transition-all active:scale-95 ${
+                          matched
+                            ? 'border-[#34d399]/70 bg-[#0d3b2e] text-[#a7f3d0] hover:bg-[#114d3c]'
+                            : 'border-[#22d3ee]/60 bg-[#0b2730] text-[#cffafe] hover:bg-[#103845]'
+                        }`}
+                      >
+                        Valf #{idx + 1} (+1)
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  disabled={labHistory.length === 0}
+                  onClick={() => {
+                    const prev = labHistory[labHistory.length - 1];
+                    if (!prev) return;
+                    setLabLevels(prev);
+                    setLabHistory((h) => h.slice(0, -1));
+                    setStatusMsg('');
+                    onSound('click', 330);
+                  }}
+                  className="rounded-md border border-[#1e3a44] bg-[#0b191f] px-3.5 py-1.5 text-xs text-[#bae6fd] hover:text-white disabled:opacity-40"
+                >
+                  Geri Al
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLabLevels([...LAB_SYNTHESIS_START]);
+                    setLabHistory([]);
+                    setStatusMsg('');
+                    onSound('click', 260);
+                  }}
+                  className="rounded-md border border-[#1e3a44] bg-[#0b191f] px-3.5 py-1.5 text-xs text-[#bae6fd] hover:text-white"
+                >
+                  Tüpleri Sıfırla
+                </button>
+              </div>
+              <span className="text-center text-xs text-[#94a3b8]">
+                Not: Seviye 4’ten sonra +1 basınca 0’a döner. Soldan sağa dengelemek en hızlı yoldur!
+              </span>
+            </div>
+          )}
         </div>
 
         {hintText && (
@@ -2087,12 +2235,67 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                   guide = 'Mevcut dizilim kilitlendi! Lütfen "Baştan Başla" butonuna bas ve tekrar rehbere tıkla.';
                 }
               } else if (puzzle.kind === 'sliding_bolt') {
-                const [r, c] = [2, boltPositions[0] + 2];
-                const blocker = c < 6 ? boltGrid[r][c] : -1;
-                guide =
-                  blocker > 0
-                    ? `Kızıl sürgü ◆ parçasının önünü ${blocker + 1}. blok kapatıyor! Önce ${r + 1}. satır ${c + 1}. sütundaki o bloğu seçip yukarı/aşağı çek.`
-                    : 'Önü açık! En üstteki kızıl sürgü ◆ parçasını seç ve "Sağa Kaydır ▶" ile çıkış okuna götür.';
+                type BoltStep = { idx: number; delta: number };
+                const q: Array<{ pos: number[]; first: BoltStep | null }> = [{ pos: [...boltPositions], first: null }];
+                const seen = new Set<string>([boltPositions.join(',')]);
+                let bestStep: BoltStep | null = null;
+                let visited = 0;
+                while (q.length > 0 && visited < 6000) {
+                  const cur = q.shift()!;
+                  visited++;
+                  if (cur.pos[0] === 4) {
+                    bestStep = cur.first;
+                    break;
+                  }
+                  const g = buildBoltGrid(cur.pos);
+                  for (let i = 0; i < boltTemplate.length; i++) {
+                    const blk = boltTemplate[i];
+                    const curPos = cur.pos[i];
+                    for (const dirSign of [-1, 1] as const) {
+                      let np = curPos;
+                      while (true) {
+                        const test = np + dirSign;
+                        if (test < 0 || test + blk.len > 6) break;
+                        const checkR = blk.dir === 'h' ? blk.r : dirSign < 0 ? test : test + blk.len - 1;
+                        const checkC = blk.dir === 'h' ? (dirSign < 0 ? test : test + blk.len - 1) : blk.c;
+                        if (g[checkR][checkC] !== -1) break;
+                        np = test;
+                        const next = [...cur.pos];
+                        next[i] = np;
+                        const key = next.join(',');
+                        if (!seen.has(key)) {
+                          seen.add(key);
+                          q.push({
+                            pos: next,
+                            first: cur.first ?? { idx: i, delta: np - curPos },
+                          });
+                        }
+                      }
+                    }
+                  }
+                }
+                if (bestStep) {
+                  setSelectedBolt(bestStep.idx);
+                  const blk = boltTemplate[bestStep.idx];
+                  const dist = Math.abs(bestStep.delta);
+                  const dirLabel =
+                    blk.dir === 'h'
+                      ? bestStep.delta > 0
+                        ? 'Sağa ▶'
+                        : '◀ Sola'
+                      : bestStep.delta > 0
+                      ? 'Aşağı ▼'
+                      : '▲ Yukarı';
+                  const pieceName = blk.target ? 'Kızıl sürgü (◆)' : `${bestStep.idx + 1}. blok (${blk.dir === 'h' ? '⇄' : '⇅'})`;
+                  guide = `${pieceName} senin için seçildi! Şimdi "${dirLabel}" yönüne ${dist} kare kaydır.`;
+                } else {
+                  const [r, c] = [2, boltPositions[0] + 2];
+                  const blocker = c < 6 ? boltGrid[r][c] : -1;
+                  guide =
+                    blocker > 0
+                      ? `Kızıl sürgü ◆ parçasının önünü ${blocker + 1}. blok kapatıyor! Önce ${r + 1}. satır ${c + 1}. sütundaki o bloğu seçip yukarı/aşağı çek.`
+                      : 'Önü açık! Kızıl sürgü ◆ parçasını seç ve "Sağa Kaydır ▶" ile çıkış okuna götür.';
+                }
               } else if (puzzle.kind === 'circuit_slide') {
                 const dirs: Array<[number, number, string]> = [
                   [-1, 0, 'Yukarı ▲'],
@@ -2129,11 +2332,36 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                 const [c1, c2, c3] = tankSpec.caps;
                 guide = `Büyük kazan (${c1}L) doluysa önce Kazan 2 (${c2}L)’ye dök, sonra Kazan 2’den Kazan 3 (${c3}L)’e aktar ve Kazan 3’ü tekrar Kazan 1’e boşalt! Hedef: ${tankSpec.target[0]}L & ${tankSpec.target[1]}L.`;
               } else if (puzzle.kind === 'ring_align') {
-                const rIdx = rings.findIndex((v) => v !== 0);
-                guide =
-                  rIdx >= 0
-                    ? `Halka ${rIdx + 1} (${rings[rIdx] * 45}°) henüz 0° üst okta değil — önce Halka ${rIdx + 1} düğmesine basarak çentiği üstteki yeşil oka yaklaştır.`
-                    : 'Tüm halkalar hizalandı!';
+                if (rings.every((v) => v === 0)) {
+                  guide = 'Tüm halkalar hizalandı!';
+                } else {
+                  const step = ringCount === 4 ? 2 : 1;
+                  const enc = (a: number[]) => a.join(',');
+                  const q: Array<[number[], number]> = [[rings, -1]];
+                  const seen = new Set<string>([enc(rings)]);
+                  let bestRing = -1;
+                  while (q.length > 0) {
+                    const [cur, first] = q.shift()!;
+                    if (cur.every((v) => v === 0)) {
+                      bestRing = first;
+                      break;
+                    }
+                    for (let i = 0; i < ringCount; i++) {
+                      const nxt = [...cur];
+                      nxt[i] = (nxt[i] + step) % 8;
+                      nxt[(i + 1) % ringCount] = (nxt[(i + 1) % ringCount] + step) % 8;
+                      const key = enc(nxt);
+                      if (!seen.has(key)) {
+                        seen.add(key);
+                        q.push([nxt, first === -1 ? i : first]);
+                      }
+                    }
+                  }
+                  guide =
+                    bestRing >= 0
+                      ? `Halka ${bestRing + 1} düğmesine 1 kez bas (seni en kısa yoldan 0° hedefine götürür!).`
+                      : 'Sıfırla butonuna basıp halkaları yeniden hizalayabilirsin.';
+                }
               } else if (puzzle.kind === 'laser_mirrors') {
                 const nextCp = laserBoard.checkpoints.find(([cr, cc]) => !laserTrace.hitCheckpoints.has(`${cr},${cc}`));
                 guide = nextCp
@@ -2160,6 +2388,20 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                   variant === 0
                     ? 'Sağ Kefeye 2 kg + 7 kg + 18 kg ağırlıklarını yerleştir (Toplam 27 kg olur ve Sol Kefe 27 kg ile dengelenir)!'
                     : 'Sağ Kefeye 25 kg + 17 kg + 12 kg (54 kg), Sol Kefeye de 8 kg + 3 kg (43+11 = 54 kg) yerleştir!';
+              } else if (puzzle.kind === 'lab_synthesis') {
+                const p0 = (LAB_SYNTHESIS_TARGETS[0] - labLevels[0] + 5) % 5;
+                const l1 = (labLevels[1] + p0) % 5;
+                const p1 = (LAB_SYNTHESIS_TARGETS[1] - l1 + 5) % 5;
+                const l2 = (labLevels[2] + p1) % 5;
+                const p2 = (LAB_SYNTHESIS_TARGETS[2] - l2 + 5) % 5;
+                const l3 = (labLevels[3] + p2) % 5;
+                const p3 = (LAB_SYNTHESIS_TARGETS[3] - l3 + 5) % 5;
+                const steps = [p0, p1, p2, p3];
+                const nextIdx = steps.findIndex((s) => s > 0);
+                guide =
+                  nextIdx >= 0
+                    ? `Soldan sağa ilerle: Önce Valf #${nextIdx + 1} butonuna ${steps[nextIdx]} kez bas (${LAB_TUBES[nextIdx].name} tüpünü ${LAB_SYNTHESIS_TARGETS[nextIdx]} hedefine sabitler).`
+                    : 'Tüm tüpler hedefte!';
               } else if (puzzle.expectedCode) {
                 const nextPos = digits.length;
                 guide =

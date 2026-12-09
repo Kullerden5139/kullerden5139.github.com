@@ -1,4 +1,4 @@
-export type FloorId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+export type FloorId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
 
 export type PuzzleKind =
   | 'pipe_network'       // Bakır Boru & Vana Ağı (5x5, 6x6 veya 7x7)
@@ -7,6 +7,7 @@ export type PuzzleKind =
   | 'sliding_bolt'       // Machinarium Sürgü & Demir Pim Kilidi (Rush Hour)
   | 'circuit_slide'      // Machinarium Sera / Devre Yolu Aydınlatma
   | 'boiler_tanks'       // Machinarium Kazan Basınç & Sıvı Dengeleme
+  | 'lab_synthesis'      // Kat 10 Laboratuvar: 5139 Biyo-Reaktif Sentez Kalibrasyonu
   | 'ring_align'         // Bodrum: Eşmerkezli Pirinç Şifre Halkaları
   | 'laser_mirrors'      // Bodrum: Lazer & Prizma Yansıtma Ağı
   | 'toggle_matrix'      // Bodrum: Sığınak Güç Şalteri Matrisi
@@ -14,7 +15,7 @@ export type PuzzleKind =
   | 'psych_dial'         // Kat 5: 4'lü Sembol Çark Kadranı
   | 'xray_code'          // Kat 2: Röntgen negatoskop kod kilidi (4 hane)
   | 'archive_cipher'     // Kat 9: Arşiv 4 haneli şifre kodu
-  | 'door_5139'          // Kat 10 Oda 5139: 6 haneli ana şifre
+  | 'door_5139'          // Kat 11 Oda 5139: 6 haneli ana şifre
   | 'basement_exit_code';// Bodrum Çıkış: 6 haneli çıkış şifresi
 
 export type CutscenePhase = 'none' | 'knockout' | 'time_warp' | 'waking';

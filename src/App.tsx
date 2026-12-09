@@ -140,13 +140,13 @@ export default function App() {
                     <span className="text-[#cbd5e1]">({snap.dayPhaseLabel})</span>
                   </span>
                   <span aria-hidden="true">·</span>
-                  <span className="text-[#fbbf24]">Anahtar {keysFound}/10</span>
+                  <span className="text-[#fbbf24]">Anahtar {keysFound}/{snap.keys.length}</span>
                   <span aria-hidden="true">·</span>
                   <span>Kapı {snap.hiddenDoorsFound}/{snap.hiddenDoorsTotal}</span>
                   <span className="hidden sm:inline" aria-hidden="true">·</span>
-                  <span className="hidden sm:inline text-[#fde68a]">5139 Kâğıdı {papersFound}/10</span>
+                  <span className="hidden sm:inline text-[#fde68a]">5139 Kâğıdı {papersFound}/{snap.papers5139.length}</span>
                   <span aria-hidden="true">·</span>
-                  <span>Oda {staffItemsFound}/10</span>
+                  <span>Oda {staffItemsFound}/{snap.staffItems.length}</span>
                 </div>
 
                 <div className="mt-0.5 line-clamp-2 max-w-md text-[11px] font-medium text-[#7fe0d0] sm:text-xs">
@@ -409,7 +409,7 @@ export default function App() {
 
             {/* Lore Card */}
             <p className="mt-4 max-w-xl text-xs leading-relaxed text-[#d4dedc] sm:mt-5 sm:text-sm">
-              Kıyametin küllerinden 3 milyar yıl sonra, zamanın donduğu Şifa Hastanesi’nde tek bir oda kaldı: <strong className="text-[#fde68a]">Oda 5139</strong>. 10 kat boyunca gece-gündüz nöbetlerini atlat, <strong className="text-[#fbbf24]">10 gizli anahtarı</strong> topla, sığınak mühürlerini kır ve küllerin ardındaki gerçeği ortaya çıkar!
+              Kıyametin küllerinden 3 milyar yıl sonra, zamanın donduğu Şifa Hastanesi’nde tek bir oda kaldı: <strong className="text-[#fde68a]">Oda 5139</strong>. 11 kat boyunca gece-gündüz nöbetlerini atlat, Kat 10’daki <strong className="text-[#22d3ee]">5139 Biyo-Laboratuvarında</strong> sentez görevini çöz, <strong className="text-[#fbbf24]">11 gizli anahtarı</strong> topla ve 11. kattaki mühürleri kır!
             </p>
 
             {/* 3 Atmospheric Feature Cards */}
@@ -438,7 +438,7 @@ export default function App() {
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#ea580c]/20 text-[#fb923c]">
                   <Layers className="h-4 w-4" />
                 </div>
-                <div className="mt-2 text-xs font-bold text-[#fde047]">10 Kat · 15 Sığınak Bölmesi</div>
+                <div className="mt-2 text-xs font-bold text-[#fde047]">11 Kat · 15 Sığınak Bölmesi</div>
                 <div className="mt-1 text-[11px] text-[#cbd5e1]/80">
                   Pirinç ok sürgüleri, su kazanları, lazer aynaları ve 6 şifre kâğıdı
                 </div>
@@ -493,7 +493,7 @@ export default function App() {
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#e2ecea]">
                     <span className="font-semibold text-[#fde68a]">{snap.saveSummary.locationLabel}</span>
                     <span className="text-[#5e7874]" aria-hidden="true">·</span>
-                    <span className="font-mono-num text-[#fbbf24]">Anahtar: {snap.saveSummary.keysFound}/10</span>
+                    <span className="font-mono-num text-[#fbbf24]">Anahtar: {snap.saveSummary.keysFound}/{snap.keys.length}</span>
                     <span className="text-[#5e7874]" aria-hidden="true">·</span>
                     <span className="font-mono-num text-[#9cb4b1]">Süre: {formatTime(snap.saveSummary.elapsedSeconds)}</span>
                     {snap.saveSummary.worldsMerged && (
@@ -648,11 +648,11 @@ export default function App() {
               {snap.endingText}
             </p>
             <div className="font-mono-num mt-5 flex flex-wrap items-center justify-center gap-3 text-xs text-[#8aa3a0]">
-              <span>Anahtar: {keysFound}/10</span>
+              <span>Anahtar: {keysFound}/{snap.keys.length}</span>
               <span aria-hidden="true">·</span>
-              <span>5139 Kâğıdı: {papersFound}/10</span>
+              <span>5139 Kâğıdı: {papersFound}/{snap.papers5139.length}</span>
               <span aria-hidden="true">·</span>
-              <span>Oda Eşyası: {staffItemsFound}/10</span>
+              <span>Oda Eşyası: {staffItemsFound}/{snap.staffItems.length}</span>
               <span aria-hidden="true">·</span>
               <span>Gizli Kapı: {snap.hiddenDoorsFound}/{snap.hiddenDoorsTotal}</span>
               <span aria-hidden="true">·</span>

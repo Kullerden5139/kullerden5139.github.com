@@ -75,6 +75,7 @@ interface SavedGameData {
   basementCluesFoundIds: string[];
   pharmacyKits?: number;
   treatedPatientIds?: string[];
+  labSamplesFoundIds?: string[];
 }
 
 interface Collider {
@@ -407,6 +408,7 @@ export class HospitalEngine {
   private doctorSignatures = 0;
   private pharmacyKits = 0;
   private treatedPatients = new Set<string>();
+  private labSamples = new Set<string>();
 
   private elevatorOpen = false;
   private journalOpen = false;
@@ -730,11 +732,12 @@ export class HospitalEngine {
   }
 
   private buildWorld(): void {
-    // Build floors 1..9 standard wings and Kat 10 special 5-room finale
+    // Build floors 1..9 standard wings, Kat 10 5139 Bio-Lab, and Kat 11 special 5139 finale
     ([1, 2, 3, 4, 5, 6, 7, 8, 9] as FloorId[]).forEach((floorId) => {
       this.buildFloor(floorId);
     });
     this.buildFloor10();
+    this.buildFloor11();
     // Build Oda 5139 surreal inner chamber (isolated at z = -200)
     this.buildInner5139();
     // Build 3-Billion-Year-Later subterranean Basement (isolated at z = -400)
@@ -791,7 +794,8 @@ export class HospitalEngine {
       7: ['#c7bda2', '#b5aa8e', '#73684c'],
       8: ['#b3b0cc', '#9f9cb8', '#605d78'],
       9: ['#b8c0cc', '#a4adb8', '#5f6875'],
-      10: ['#a98e96', '#947881', '#543942'],
+      10: ['#8cb9bf', '#77a4ab', '#3a5d63'],
+      11: ['#a98e96', '#947881', '#543942'],
     };
     const [tc1, tc2, tg] = tilePalette[floor];
     const floorTex = makeTileTexture(tc1, tc2, tg, 25, 11, this.maxAniso);
@@ -815,7 +819,8 @@ export class HospitalEngine {
       7: ['#e3dccb', '#9e8e68', '#615438'],
       8: ['#d6d4e6', '#7e7ba3', '#494769'],
       9: ['#d6dce3', '#7f8c9c', '#4b5563'],
-      10: ['#d4bfc6', '#7d525f', '#4a2531'],
+      10: ['#cbe4e8', '#4f828c', '#284d56'],
+      11: ['#d4bfc6', '#7d525f', '#4a2531'],
     };
     const [wUpper, wDado, wRail] = wallPalette[floor];
     const wallTex = makeHospitalWallTexture(wUpper, wDado, wRail, this.maxAniso);
@@ -1009,12 +1014,21 @@ export class HospitalEngine {
         puzzleDesc: 'Zorlu devre ağındaki tüm açık hücreleri kıvılcımı kaydırarak enerjiyle doldur.',
       },
       10: {
-        cx: 0,
+        cx: -7,
+        s: 1,
+        label: 'E: Biyo-Güvenlik Kasasını Aç',
+        puzzleKind: 'sliding_bolt',
+        variant: 1,
+        puzzleTitle: 'Kat 10 · Oda 1004 · Biyo-Güvenlik Kasası',
+        puzzleDesc: 'Kasayı açmak için laboratuvar sentezini tamamla.',
+      },
+      11: {
+        cx: -7,
         s: 1,
         label: 'E: Çelik Panel Usta Sürgüsünü Çöz (Gizli Geçit)',
         puzzleKind: 'sliding_bolt',
         variant: 2,
-        puzzleTitle: 'Kat 10 · Oda 1002 · Usta Çelik Sürgü Kilidi',
+        puzzleTitle: 'Kat 11 · Oda 1102 · Usta Çelik Sürgü Kilidi',
         puzzleDesc: '22 hamlelik usta mekanizmadaki tüm plakaları çözüp kızıl sürgüyü sağa çıkar.',
       },
     };
@@ -1030,6 +1044,7 @@ export class HospitalEngine {
       8: { cx: 18, s: -1, reqPuzzle: 'neuro_sequence', hint: 'Kilitli: Oda 804’teki 9’lu Pirinç Ok Sürgüsünü çöz.' },
       9: { cx: 6, s: 1, reqPuzzle: 'archive_cipher', hint: 'Kilitli: Oda 907’deki Başhekimlik Kasası kodunu (6194) gir.' },
       10: { cx: -14, s: -1, reqPuzzle: 'none', hint: '' },
+      11: { cx: -14, s: -1, reqPuzzle: 'none', hint: '' },
     };
 
     const roomCenters = [-18, -6, 6, 18];
@@ -1586,14 +1601,14 @@ export class HospitalEngine {
     const activeDotMat = new THREE.MeshBasicMaterial({ color: 0x34d399 });
     const idleDotMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
     const lockDotMat = new THREE.MeshBasicMaterial({ color: 0x475569 });
-    for (let i = 0; i < 10; i++) {
-      const btnFloor = (10 - i) as FloorId;
+    for (let i = 0; i < 11; i++) {
+      const btnFloor = (11 - i) as FloorId;
       const col = i % 2;
       const row = Math.floor(i / 2);
       const bx = 24.8 + col * 0.16;
-      const by = 1.54 - row * 0.11;
+      const by = 1.58 - row * 0.095;
       const dotMat = btnFloor === floor ? activeDotMat : btnFloor === 1 ? idleDotMat : lockDotMat;
-      const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.03, 12), dotMat);
+      const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.03, 12), dotMat);
       btn.rotation.x = Math.PI / 2;
       btn.position.set(bx, by, oz + 1.4);
       g.add(btn);
@@ -2144,7 +2159,7 @@ export class HospitalEngine {
         keyGroup.visible = false;
         this.audio.playKeyPickup();
         const count = this.keys.filter((k) => k.found).length;
-        this.say('Anahtar Bulundu', `${keyDef.name} envanterine eklendi (${count}/10). Kaçış için bu anahtar şart!`);
+        this.say('Anahtar Bulundu', `${keyDef.name} envanterine eklendi (${count}/${this.keys.length}). Kaçış için bu anahtar şart!`);
         this.saveGame(true);
         this.emitSnapshot();
       },
@@ -2513,7 +2528,7 @@ export class HospitalEngine {
     if (floor === 5) {
       // NPC: Dr. Baran
       this.spawnNpc(g, 5, 'Dr. Baran', 'doctor', 0xe8e8ff, 0x555555, false, 0, oz + 0.7, 7, [
-        'Ben burada 12 yıldır çalışıyorum. Eskiden 5139 bu kattaydı ama artık 10. katın sonuna taşındı.',
+        'Ben burada 12 yıldır çalışıyorum. Eskiden 5139 bu kattaydı ama artık 11. katın sonuna taşındı.',
         'Oda 501’deki duvar resmine bak: saat 02:00’de zaman geriye aktığı için sembolleri tersten çevir.',
         'Odam Oda 502’de (çıkış: 20:00 - 23:00). Masamda 5139 Şifre Kâğıdı IV var!',
       ], { steth: true, staffRoomId: 'staff_baran' });
@@ -2655,7 +2670,7 @@ export class HospitalEngine {
 
     if (floor === 9) {
       this.spawnNpc(g, 9, 'Dr. Selin', 'doctor', 0xffffff, 0x3a2415, true, 8, oz, 5, [
-        'Başhekimlik katındasın. 10. kat özel karantina bölümüdür; içeride tam 5 oda var ve 5139 orada mühürlü.',
+        'Başhekimlik katındasın. Üstündeki Kat 10, 5139 Biyo-Araştırma Laboratuvarıdır; Oda 5139 ise 11. katın sonunda mühürlü.',
         'Odam Oda 904 (çıkış: 23:00 - 02:00). Masamda 5139’un 6. ve son şifre kâğıdını bıraktım!',
         'Kat 10 kartı Oda 906’da kilitli. Duvarlardaki 4 arşiv panosunu (6-1-9-4) soldan sağa okuyup Oda 905’e gir.',
       ], { steth: true, clipboard: true, staffRoomId: 'staff_selin' }, () => {
@@ -2682,7 +2697,7 @@ export class HospitalEngine {
 
       this.spawnTerminal(g, 9, 18, oz - 6.5, 0xfbbf24, 'BAŞHEKİMLİK KASASI', 'E: Kat 9 Arşiv Kodunu Gir', () => {
         if (this.puzzlesSolved.has('archive_cipher')) {
-          this.say('Başhekimlik', 'Oda 906 zaten açık. Kat 10 kartını alabilirsin.');
+          this.say('Başhekimlik', 'Oda 906 zaten açık. Kat 10 Laboratuvar kartını alabilirsin.');
           return;
         }
         this.openPuzzle({
@@ -2699,13 +2714,13 @@ export class HospitalEngine {
               door.collider.active = false;
             }
             this.audio.playDoorUnlock();
-            this.say('Başhekimlik', 'Kat 9 arşiv kilidi açıldı! Oda 906’dan Kat 10 Özel Karantina kartını al.');
+            this.say('Başhekimlik', 'Kat 9 arşiv kilidi açıldı! Oda 906’dan Kat 10 · 5139 Biyo-Laboratuvar kartını al.');
             this.emitSnapshot();
           },
         });
       });
 
-      this.spawnFloorCard(g, 9, 10, 6, oz + 6.5, 'Kat 10 Özel Karantina Kartı');
+      this.spawnFloorCard(g, 9, 10, 6, oz + 6.5, 'Kat 10 · 5139 Laboratuvar Kartı');
     }
   }
 
@@ -2717,6 +2732,592 @@ export class HospitalEngine {
     g.visible = false;
     this.scene.add(g);
     this.floorGroups[10] = g;
+
+    const floorTex = makeTileTexture('#8cb9bf', '#77a4ab', '#3a5d63', 25, 11, this.maxAniso);
+    const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.28, metalness: 0.14 });
+    const ceilMat = new THREE.MeshStandardMaterial({ map: this.sharedCeilingTex, roughness: 0.85, metalness: 0.05 });
+    const wallTex = makeHospitalWallTexture('#cbe4e8', '#4f828c', '#284d56', this.maxAniso);
+    const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.72, metalness: 0.06 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x163840, roughness: 0.4, metalness: 0.55 });
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.78, roughness: 0.26 });
+    const benchTopMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.25 });
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: 0x67e8f9,
+      transparent: true,
+      opacity: 0.36,
+      roughness: 0.1,
+      metalness: 0.2,
+    });
+
+    // Main floor & acoustic ceiling
+    const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(52, 24), floorMat);
+    floorMesh.rotation.x = -Math.PI / 2;
+    floorMesh.position.set(0, 0, oz);
+    floorMesh.receiveShadow = true;
+    g.add(floorMesh);
+    this.addBox(g, 10, 0, 3.45, oz, 52, 0.15, 24, ceilMat, false);
+
+    // Outer West Wall (East end wall is built inside buildElevatorAssembly)
+    this.addBox(g, 10, -24.2, 1.7, oz, 0.4, 3.4, 22, wallMat, true);
+
+    // West Lobby & East Elevator Hall Corridor Side Seals (matching room bays -21..-9, -9..+3, +3..+19)
+    this.addBox(g, 10, -22.6, 1.7, oz - 2, 3.2, 3.4, 0.24, wallMat, true);
+    this.addBox(g, 10, -22.6, 1.7, oz + 2, 3.2, 3.4, 0.24, wallMat, true);
+    this.addBox(g, 10, 20.0, 1.7, oz - 2, 2.0, 3.4, 0.24, wallMat, true);
+    this.addBox(g, 10, 20.0, 1.7, oz + 2, 2.0, 3.4, 0.24, wallMat, true);
+    this.addBox(g, 10, 22.35, 1.7, oz - 2, 2.7, 3.4, 0.24, wallMat, true);
+    this.addBox(g, 10, 22.35, 1.7, oz + 2, 2.7, 3.4, 0.24, wallMat, true);
+    this.addBox(g, 10, 23.7, 1.7, oz - 2.24, 0.24, 3.4, 0.6, wallMat, true);
+    this.addBox(g, 10, 23.7, 1.7, oz + 2.24, 0.24, 3.4, 0.6, wallMat, true);
+    this.addBox(g, 10, 23.95, 1.7, oz - 2.48, 0.7, 3.4, 0.24, wallMat, true);
+    this.addBox(g, 10, 23.95, 1.7, oz + 2.48, 0.7, 3.4, 0.24, wallMat, true);
+    // Solid South wall opposite Oda 1003 (x = +3..+19)
+    this.addBox(g, 10, 11, 1.7, oz + 2, 16, 3.4, 0.24, wallMat, true);
+
+    // Lab Mission Briefing Board on the South-East wall
+    const briefSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.6, 1.4),
+      makeSignMaterial(
+        [
+          'KAT 10 · 5139 BİYO-ARAŞTIRMA LABORATUVARI',
+          '1) Oda 1001, 1002 ve 1005’ten 3 Lab Numunesi topla.',
+          '2) Oda 1003’teki 5139 Sentez Konsolu bulmacasını çöz.',
+          '3) Oda 1004 Biyogüvenlik Kasasından 10. Anahtarı ve Kat 11 kartını al.',
+        ],
+        4.6,
+        1.4,
+        '#051b21',
+        '#67e8f9',
+        this.maxAniso
+      )
+    );
+    briefSign.position.set(11, 1.85, oz + 1.84);
+    briefSign.rotation.y = Math.PI;
+    g.add(briefSign);
+
+    // Lab West Banner
+    const westBanner = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.2, 0.85),
+      makeSignMaterial(
+        ['5139 BİYO-LABORATUVARI', 'Kriyo · Mikrobiyoloji · Sentez'],
+        3.2,
+        0.85,
+        '#041b20',
+        '#22d3ee',
+        this.maxAniso
+      )
+    );
+    westBanner.position.set(-23.95, 2.2, oz);
+    westBanner.rotation.y = Math.PI / 2;
+    g.add(westBanner);
+
+    // Brushed-steel corridor handrails
+    [-1.92, 1.92].forEach((rz) => {
+      [-21, -9, 3, 18].forEach((rx) => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.06, 0.05), steelMat);
+        rail.position.set(rx, 0.94, oz + rz);
+        g.add(rail);
+      });
+    });
+
+    // Walkable Two-Door East Elevator & Cabin (Kat 10)
+    this.buildElevatorAssembly(g, 10, oz, wallMat, trimMat);
+
+    // Bright Cyan-White Sterile Lab Ceiling Lights
+    const housingMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.3 });
+    [-16, -4, 8, 18].forEach((lx, idx) => {
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.06, 0.56), housingMat);
+      frame.position.set(lx, 3.36, oz);
+      const bulb = new THREE.Mesh(
+        new THREE.BoxGeometry(1.7, 0.04, 0.44),
+        new THREE.MeshBasicMaterial({ color: 0xcffafe })
+      );
+      bulb.position.set(lx, 3.33, oz);
+      g.add(frame, bulb);
+      const pl = new THREE.PointLight(0x67e8f9, 1.05, 19, 1.45);
+      pl.position.set(lx, 3.05, oz);
+      g.add(pl);
+      this.flickerLights.push({
+        floor: 10,
+        light: pl,
+        bulb,
+        baseIntensity: 1.0,
+        seed: 160 + idx * 11,
+        colorHex: meta.lightHex,
+      });
+    });
+
+    this.buildFloorInfrastructure(g, 10, oz);
+
+    // Helper for 3D Compound Microscope & Reagent Beakers on Lab Benches
+    const addLabBenchCluster = (bx: number, bz: number, addMicroscope: boolean) => {
+      this.addBox(g, 10, bx, 0.44, bz, 2.8, 0.88, 0.9, steelMat, true);
+      this.addBox(g, 10, bx, 0.9, bz, 2.9, 0.06, 0.98, benchTopMat, false);
+
+      // Colorful glass flasks / beakers
+      const flaskColors = [0x22d3ee, 0x34d399, 0xfbbf24, 0xf43f5e];
+      flaskColors.forEach((fc, idx) => {
+        const fx = bx - 0.95 + idx * 0.28;
+        const flaskMat = new THREE.MeshStandardMaterial({
+          color: fc,
+          emissive: fc,
+          emissiveIntensity: 0.45,
+          roughness: 0.15,
+          metalness: 0.1,
+        });
+        const baseCone = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.075, 0.18, 10), flaskMat);
+        baseCone.position.set(fx, 1.02, bz + (idx % 2 === 0 ? -0.15 : 0.12));
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.1, 8), glassMat);
+        neck.position.set(fx, 1.15, bz + (idx % 2 === 0 ? -0.15 : 0.12));
+        g.add(baseCone, neck);
+      });
+
+      if (addMicroscope) {
+        const mx = bx + 0.65;
+        const mBase = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 0.34), trimMat);
+        mBase.position.set(mx, 0.96, bz);
+        const mArm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.36, 0.1), steelMat);
+        mArm.position.set(mx, 1.16, bz - 0.08);
+        const mTube = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.28, 10), steelMat);
+        mTube.rotation.x = 0.4;
+        mTube.position.set(mx, 1.32, bz + 0.02);
+        const mStage = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.03, 0.2), benchTopMat);
+        mStage.position.set(mx, 1.12, bz + 0.04);
+        g.add(mBase, mArm, mTube, mStage);
+      }
+    };
+
+    // Build 5 Laboratory Rooms around the corridor:
+    // North: Oda 1001 (Cryo Tanks), Oda 1002 (Microbiology), Oda 1003 (5139 Synthesis Lab)
+    // South: Oda 1004 (Bio-Security Vault -> key_10), Oda 1005 (Centrifuge Lab)
+    const roomsLab: {
+      cx: number;
+      span: number;
+      s: -1 | 1;
+      roomNum: number;
+      label: string;
+      hasVault?: boolean;
+    }[] = [
+      { cx: -15, span: 12, s: -1, roomNum: 1001, label: '1001 · KRİYO BANKASI' },
+      { cx: -3, span: 12, s: -1, roomNum: 1002, label: '1002 · MİKROBİYOLOJİ' },
+      { cx: 11, span: 16, s: -1, roomNum: 1003, label: '1003 · 5139 SENTEZ LAB' },
+      { cx: -15, span: 12, s: 1, roomNum: 1004, label: '1004 · BİYOGÜVENLİK', hasVault: true },
+      { cx: -3, span: 12, s: 1, roomNum: 1005, label: '1005 · SANTRİFÜJ LAB' },
+    ];
+
+    let hdObj10: HiddenDoorObj | null = null;
+
+    roomsLab.forEach((rm) => {
+      const { cx, span, s } = rm;
+      const halfSpan = span / 2;
+      const sideSeg = (span - 2.4) / 2;
+      const doorZ = oz + s * 2;
+      const backZ = oz + s * 10;
+
+      this.addBox(g, 10, cx - (1.2 + sideSeg / 2), 1.7, doorZ, sideSeg, 3.4, 0.24, wallMat, true);
+      this.addBox(g, 10, cx + (1.2 + sideSeg / 2), 1.7, doorZ, sideSeg, 3.4, 0.24, wallMat, true);
+      this.addBox(g, 10, cx, 2.95, doorZ, 2.4, 0.9, 0.24, wallMat, false);
+      this.addBox(g, 10, cx - 1.24, 1.25, doorZ, 0.1, 2.5, 0.3, trimMat, false);
+      this.addBox(g, 10, cx + 1.24, 1.25, doorZ, 0.1, 2.5, 0.3, trimMat, false);
+
+      this.addBox(g, 10, cx - halfSpan, 1.7, oz + s * 6, 0.24, 3.4, 8, wallMat, true);
+      if (cx + halfSpan >= 18) {
+        this.addBox(g, 10, cx + halfSpan, 1.7, oz + s * 6, 0.24, 3.4, 8, wallMat, true);
+      }
+
+      const plaque = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.15, 0.48),
+        makeSignMaterial(rm.label, 2.15, 0.48, '#051b21', '#67e8f9', this.maxAniso)
+      );
+      plaque.position.set(cx, 2.6, doorZ + (s < 0 ? 0.14 : -0.14));
+      plaque.rotation.y = s < 0 ? 0 : Math.PI;
+      g.add(plaque);
+
+      if (rm.hasVault) {
+        this.addBox(g, 10, cx - 3.6, 1.7, backZ, 4.8, 3.4, 0.24, wallMat, true);
+        this.addBox(g, 10, cx + 3.6, 1.7, backZ, 4.8, 3.4, 0.24, wallMat, true);
+        this.addBox(g, 10, cx, 2.95, backZ, 2.4, 0.9, 0.24, wallMat, false);
+
+        const secCenterZ = backZ + s * 2.4;
+        const secFloor = new THREE.Mesh(
+          new THREE.PlaneGeometry(4.6, 4.8),
+          new THREE.MeshStandardMaterial({ color: 0x0c2229, roughness: 0.6 })
+        );
+        secFloor.rotation.x = -Math.PI / 2;
+        secFloor.position.set(cx, 0.01, secCenterZ);
+        g.add(secFloor);
+        this.addBox(g, 10, cx, 3.4, secCenterZ, 4.8, 0.15, 5.0, ceilMat, false);
+        this.addBox(g, 10, cx - 2.3, 1.7, secCenterZ, 0.24, 3.4, 4.8, wallMat, true);
+        this.addBox(g, 10, cx + 2.3, 1.7, secCenterZ, 0.24, 3.4, 4.8, wallMat, true);
+        this.addBox(g, 10, cx, 1.7, backZ + s * 4.8, 4.8, 3.4, 0.24, wallMat, true);
+
+        const secLight = new THREE.PointLight(0x22d3ee, 0.95, 7, 1.6);
+        secLight.position.set(cx, 2.5, secCenterZ);
+        g.add(secLight);
+
+        const hdGroup = new THREE.Group();
+        hdGroup.position.set(cx, 0, backZ);
+        const vaultMat = new THREE.MeshStandardMaterial({ color: 0x164e63, roughness: 0.4, metalness: 0.72 });
+        const panelMesh = new THREE.Mesh(new THREE.BoxGeometry(2.38, 2.52, 0.28), vaultMat);
+        panelMesh.position.set(0, 1.26, 0);
+        const sealStripe = new THREE.Mesh(
+          new THREE.BoxGeometry(2.1, 0.06, 0.32),
+          new THREE.MeshBasicMaterial({ color: 0x22d3ee })
+        );
+        sealStripe.position.set(0, 1.35, 0);
+        hdGroup.add(panelMesh, sealStripe);
+        g.add(hdGroup);
+
+        const hdCol: Collider = {
+          minX: cx - 1.25,
+          maxX: cx + 1.25,
+          minZ: backZ - 0.22,
+          maxZ: backZ + 0.22,
+          floor: 10,
+          active: true,
+        };
+        this.colliders.push(hdCol);
+        hdObj10 = {
+          id: 'hd_10',
+          floor: 10,
+          mesh: hdGroup,
+          collider: hdCol,
+          closedPos: new THREE.Vector3(cx, 0, backZ),
+          openPos: new THREE.Vector3(cx + 2.35, 0, backZ),
+          opened: false,
+        };
+        this.hiddenDoors.push(hdObj10);
+
+        this.interactables.push({
+          id: 'hd_trig_10',
+          floor: 10,
+          x: cx,
+          z: backZ - s * 0.9,
+          radius: 2.4,
+          getLabel: () => 'E: Biyo-Güvenlik Kasasını Aç',
+          isAvailable: () => !hdObj10?.opened,
+          onInteract: () => {
+            if (!this.puzzlesSolved.has('lab_5139_synthesis')) {
+              this.audio.playLockedDoor();
+              this.say(
+                'Biyo-Güvenlik Kasası Kilitli',
+                'Bu kasa Oda 1003’teki 5139 Sentez Konsoluna bağlı! Önce 3 numuneyi toplayıp sentez bulmacasını çöz.'
+              );
+              return;
+            }
+            if (hdObj10) {
+              hdObj10.opened = true;
+              hdObj10.collider.active = false;
+              this.audio.playHiddenDoorSlide();
+              this.say('Biyo-Güvenlik Kasası', 'Kasa kapısı kayarak açıldı! 10. Anahtar içeride.', true);
+              this.emitSnapshot();
+            }
+          },
+        });
+
+        const key10 = this.keys.find((k) => k.floor === 10)!;
+        this.spawnKeyPickup(g, 10, cx, secCenterZ, key10);
+      } else {
+        this.addBox(g, 10, cx, 1.7, backZ, span, 3.4, 0.24, wallMat, true);
+        const winZ = backZ - s * 0.14;
+        const winFrameMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.3 });
+        const winGlassMat = new THREE.MeshStandardMaterial({
+          color: 0x67e8f9,
+          emissive: 0x22d3ee,
+          emissiveIntensity: 0.45,
+          roughness: 0.12,
+          metalness: 0.15,
+        });
+        this.roomWindowMats.push(winGlassMat);
+        const winGlass = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.45), winGlassMat);
+        winGlass.position.set(cx + 0.5, 1.75, winZ);
+        winGlass.rotation.y = s > 0 ? Math.PI : 0;
+        g.add(winGlass);
+        this.addBox(g, 10, cx + 0.5, 0.98, winZ, 3.4, 0.08, 0.18, winFrameMat, false);
+        this.addBox(g, 10, cx + 0.5, 2.52, winZ, 3.4, 0.08, 0.14, winFrameMat, false);
+      }
+    });
+
+    // --- Room 1001 Furnishings: 3 Glowing Cryo-Specimen Tanks ---
+    const tankBaseMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.25 });
+    const tankCoreMat = new THREE.MeshBasicMaterial({ color: 0x34d399 });
+    [-18.2, -15.0, -11.8].forEach((tx, idx) => {
+      const tz = oz - 8.2;
+      const botCap = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.56, 0.32, 16), tankBaseMat);
+      botCap.position.set(tx, 0.16, tz);
+      const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.28, 16), tankBaseMat);
+      topCap.position.set(tx, 2.65, tz);
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 2.2, 16), glassMat);
+      cyl.position.set(tx, 1.42, tz);
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 1.5, 10), tankCoreMat);
+      core.position.set(tx, 1.42, tz);
+      g.add(botCap, topCap, cyl, core);
+      this.colliders.push({ minX: tx - 0.56, maxX: tx + 0.56, minZ: tz - 0.56, maxZ: tz + 0.56, floor: 10, active: true });
+      if (idx === 1) {
+        const cryoGlow = new THREE.PointLight(0x22d3ee, 1.0, 9);
+        cryoGlow.position.set(tx, 1.7, tz + 1.1);
+        g.add(cryoGlow);
+      }
+    });
+    addLabBenchCluster(-15, oz - 5.6, false);
+
+    // --- Room 1002 Furnishings: Microbiology Benches & Monitors ---
+    addLabBenchCluster(-3, oz - 6.6, true);
+    const microBoard = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.4, 0.9),
+      makeSignMaterial(['5139 DNA DİZİLİMİ', 'HEDEF: 3 · 2 · 4 · 1'], 2.4, 0.9, '#041418', '#5eead4', this.maxAniso)
+    );
+    microBoard.position.set(-3, 2.0, oz - 9.8);
+    g.add(microBoard);
+
+    // --- Room 1004 Furnishings: Bio-Security Fume Hood + Bench ---
+    addLabBenchCluster(-18.2, oz + 6.4, true);
+
+    // --- Room 1005 Furnishings: Centrifuge Units & Reagent Racks ---
+    addLabBenchCluster(-3, oz + 6.6, true);
+    const centMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.45, roughness: 0.3 });
+    const centBox = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.42, 0.65), centMat);
+    centBox.position.set(-5.8, 1.1, oz + 6.6);
+    const centLid = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.28, 0.08, 14), glassMat);
+    centLid.position.set(-5.8, 1.34, oz + 6.6);
+    g.add(centBox, centLid);
+
+    // --- Room 1003 Furnishings: Central 5139 Synthesis Island + Holographic Core ---
+    this.addBox(g, 10, 11, 0.48, oz - 5.8, 4.6, 0.96, 1.4, steelMat, true);
+    this.addBox(g, 10, 11, 0.98, oz - 5.8, 4.75, 0.06, 1.5, benchTopMat, false);
+
+    const holoGroup = new THREE.Group();
+    holoGroup.position.set(11, 1.75, oz - 5.8);
+    const holoOuter = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.36, 0),
+      new THREE.MeshStandardMaterial({
+        color: 0x22d3ee,
+        emissive: 0x06b6d4,
+        emissiveIntensity: 0.85,
+        wireframe: true,
+      })
+    );
+    const holoInner = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16, 12, 10),
+      new THREE.MeshBasicMaterial({ color: 0x6ee7b7 })
+    );
+    holoGroup.add(holoOuter, holoInner);
+    g.add(holoGroup);
+    this.rotatingMeshes.push({ mesh: holoGroup, floor: 10, speed: 1.4, bob: true, baseY: 1.75 });
+    const holoLight = new THREE.PointLight(0x22d3ee, 1.2, 10);
+    holoLight.position.set(11, 2.3, oz - 5.8);
+    g.add(holoLight);
+
+    const labChart = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.4, 1.15),
+      makeSignMaterial(
+        ['5139 SENTEZ PROTOKOLÜ', 'Kan pH: 3 · Kriyo: 2 · Doz: 4 · RPM: 1'],
+        3.4,
+        1.15,
+        '#04161a',
+        '#34d399',
+        this.maxAniso
+      )
+    );
+    labChart.position.set(11, 2.15, oz - 9.8);
+    g.add(labChart);
+
+    // --- 3 Collectible Glowing Lab Reagent Samples ---
+    const spawnLabSample = (id: string, name: string, colorHex: number, x: number, z: number, y = 1.16) => {
+      const sampleGroup = new THREE.Group();
+      sampleGroup.position.set(x, y, z);
+      const tube = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.065, 0.065, 0.34, 12),
+        new THREE.MeshStandardMaterial({
+          color: colorHex,
+          emissive: colorHex,
+          emissiveIntensity: 0.85,
+          roughness: 0.15,
+        })
+      );
+      const cap = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.075, 0.075, 0.06, 12),
+        steelMat
+      );
+      cap.position.y = 0.19;
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.16, 0.018, 8, 20),
+        new THREE.MeshBasicMaterial({ color: colorHex })
+      );
+      ring.rotation.x = Math.PI / 2;
+      sampleGroup.add(tube, cap, ring);
+      g.add(sampleGroup);
+
+      this.rotatingMeshes.push({ mesh: sampleGroup, floor: 10, speed: 2.0, bob: true, baseY: y });
+      this.worldSyncCallbacks.push(() => {
+        sampleGroup.visible = !this.labSamples.has(id);
+      });
+
+      this.interactables.push({
+        id: `pickup_${id}`,
+        floor: 10,
+        x,
+        z: z + (z < oz ? 0.9 : -0.9),
+        radius: 2.3,
+        getLabel: () => `E: Lab Numunesini Al (${name})`,
+        isAvailable: () => !this.labSamples.has(id),
+        onInteract: () => {
+          this.labSamples.add(id);
+          sampleGroup.visible = false;
+          this.audio.playKeyPickup();
+          const cnt = this.labSamples.size;
+          if (cnt >= 3) {
+            this.say(
+              'Tüm Lab Numuneleri Toplandı (3/3)',
+              `${name} alındı! Şimdi Oda 1003’teki 5139 Sentez Konsoluna gidip sentez bulmacasını çöz.`,
+              true
+            );
+          } else {
+            this.say('Lab Numunesi Alındı', `${name} çantaya eklendi (${cnt}/3). Kalan numuneleri laboratuvar odalarından topla.`);
+          }
+          this.saveGame(true);
+          this.emitSnapshot();
+        },
+      });
+    };
+
+    spawnLabSample('lab_vial_1', '5139 Kan Reaktifi', 0x22d3ee, -15.0, oz - 5.6);
+    spawnLabSample('lab_vial_2', 'Kriyo Enzim Tüpü', 0x34d399, -3.0, oz - 6.6);
+    spawnLabSample('lab_vial_3', 'Mutasyon Katalizörü', 0xa78bfa, -3.0, oz + 6.6);
+
+    // --- Central Lab Synthesis Terminal in Oda 1003 ---
+    this.spawnTerminal(
+      g,
+      10,
+      9.2,
+      oz - 6.8,
+      0x22d3ee,
+      '5139 SENTEZ KONSOLU',
+      'E: 5139 Laboratuvar Sentez Konsolunu Aç',
+      () => {
+        if (this.puzzlesSolved.has('lab_5139_synthesis')) {
+          this.say('5139 Sentez Lab', '5139 Biyo-Serumu zaten sentezlendi! Oda 1004 kasasından Anahtar 10’u ve masadan Kat 11 kartını al.');
+          return;
+        }
+        if (this.labSamples.size < 3) {
+          this.audio.playLockedDoor();
+          const missingNames: string[] = [];
+          if (!this.labSamples.has('lab_vial_1')) missingNames.push('Oda 1001 (Kan Reaktifi)');
+          if (!this.labSamples.has('lab_vial_2')) missingNames.push('Oda 1002 (Kriyo Enzim)');
+          if (!this.labSamples.has('lab_vial_3')) missingNames.push('Oda 1005 (Katalizör)');
+          this.say(
+            `Sentez İçin Eksik Numune (${this.labSamples.size}/3)`,
+            `Önce şu laboratuvar odalarından 3 numuneyi topla: ${missingNames.join(', ')}.`
+          );
+          return;
+        }
+        this.openPuzzle({
+          kind: 'lab_synthesis',
+          title: 'Kat 10 · 5139 Biyo-Reaktif & Santrifüj Kalibrasyonu',
+          description:
+            '3 numune cihaza yüklendi! Valf butonlarına basarak 4 tüpü hedef seviyelere [3 · 2 · 4 · 1] getir (her valf sağındaki tüpü de kaydırır).',
+          onSolve: () => {
+            this.puzzlesSolved.add('lab_5139_synthesis');
+            if (hdObj10 && !hdObj10.opened) {
+              hdObj10.opened = true;
+              hdObj10.collider.active = false;
+            }
+            for (const syncFn of this.worldSyncCallbacks) syncFn();
+            this.audio.playHiddenDoorSlide();
+            this.say(
+              '5139 Sentez Tamamlandı!',
+              'Biyo-serum hazır! Oda 1003 tezgâhında Kat 11 Asansör Kartı belirdi ve Oda 1004 Biyogüvenlik kasası açıldı!',
+              true
+            );
+            this.emitSnapshot();
+          },
+        });
+      }
+    );
+
+    // --- Kat 11 Keycard (appears on Oda 1003 Synthesis Bench after solving lab_synthesis) ---
+    const card11Group = new THREE.Group();
+    card11Group.position.set(12.8, 1.18, oz - 5.8);
+    const card11Mat = new THREE.MeshStandardMaterial({
+      color: 0xfb7185,
+      emissive: 0xe11d48,
+      emissiveIntensity: 0.75,
+      metalness: 0.5,
+      roughness: 0.25,
+    });
+    const card11Mesh = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.03), card11Mat);
+    card11Group.add(card11Mesh);
+    card11Group.visible = false;
+    g.add(card11Group);
+    this.rotatingMeshes.push({ mesh: card11Group, floor: 10, speed: 2.1, bob: true, baseY: 1.18 });
+    this.worldSyncCallbacks.push(() => {
+      card11Group.visible = this.puzzlesSolved.has('lab_5139_synthesis') && !this.unlockedFloors.has(11);
+    });
+
+    this.interactables.push({
+      id: 'card_to_11',
+      floor: 10,
+      x: 12.8,
+      z: oz - 4.8,
+      radius: 2.5,
+      getLabel: () => 'E: Kat 11 (Oda 5139 Karantina) Asansör Kartını Al',
+      isAvailable: () => this.puzzlesSolved.has('lab_5139_synthesis') && !this.unlockedFloors.has(11),
+      onInteract: () => {
+        this.unlockedFloors.add(11);
+        card11Group.visible = false;
+        this.audio.playKeyPickup();
+        this.say('Asansör Erişimi', 'Kat 11 · 5139 Özel Karantina Kartı alındı! Artık asansörle 11. kata çıkabilirsin.');
+        this.saveGame(true);
+        this.emitSnapshot();
+      },
+    });
+
+    // --- Lab Chief NPC Dr. Tarık guiding the player ---
+    this.spawnNpc(
+      g,
+      10,
+      'Lab Şefi Dr. Tarık',
+      'doctor',
+      0xdbeafe,
+      0x1e293b,
+      false,
+      -4,
+      oz + 0.5,
+      9,
+      [
+        '5139 Biyo-Araştırma Laboratuvarına hoş geldin! Oda 5139’un bulunduğu 11. kata giden kart burada sentezleniyor.',
+        'Önce Oda 1001, Oda 1002 ve Oda 1005’teki 3 parlak laboratuvar numunesini topla.',
+        'Ardından Oda 1003’teki Sentez Konsolunda valfleri [3 · 2 · 4 · 1] hedeflerine getir; Oda 1004 kasasındaki 10. anahtar da açılacak!',
+      ],
+      { glasses: true, clipboard: true }
+    );
+
+    // Lab Dust motes
+    const count = 150;
+    const pos = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      pos[i * 3] = (Math.random() - 0.5) * 46;
+      pos[i * 3 + 1] = 0.25 + Math.random() * 2.9;
+      pos[i * 3 + 2] = oz + (Math.random() - 0.5) * 20;
+    }
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const dust = new THREE.Points(
+      pGeo,
+      new THREE.PointsMaterial({ color: meta.lightHex, size: 0.045, transparent: true, opacity: 0.4, depthWrite: false })
+    );
+    g.add(dust);
+    this.dustPoints[10] = dust;
+  }
+
+  private buildFloor11(): void {
+    const floor: FloorId = 11;
+    const oz = FLOOR_Z[11];
+    const meta = FLOOR_META[11];
+    const g = new THREE.Group();
+    g.visible = false;
+    this.scene.add(g);
+    this.floorGroups[11] = g;
 
     const floorTex = makeTileTexture('#a98e96', '#947881', '#543942', 25, 11, this.maxAniso);
     const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.34, metalness: 0.08 });
@@ -2731,32 +3332,32 @@ export class HospitalEngine {
     floorMesh.position.set(0, 0, oz);
     floorMesh.receiveShadow = true;
     g.add(floorMesh);
-    this.addBox(g, 10, 0, 3.45, oz, 52, 0.15, 24, ceilMat, false);
+    this.addBox(g, 11, 0, 3.45, oz, 52, 0.15, 24, ceilMat, false);
 
     // Outer West Wall (East end wall is built inside buildElevatorAssembly)
-    this.addBox(g, 10, -24.2, 1.7, oz, 0.4, 3.4, 22, wallMat, true);
+    this.addBox(g, 11, -24.2, 1.7, oz, 0.4, 3.4, 22, wallMat, true);
 
     // West Lobby & East Elevator Hall Corridor Side Seals (leave clean sliding door pockets at x = 23.8..24.2)
-    this.addBox(g, 10, -22.6, 1.7, oz - 2, 3.2, 3.4, 0.24, wallMat, true);
-    this.addBox(g, 10, -22.6, 1.7, oz + 2, 3.2, 3.4, 0.24, wallMat, true);
-    this.addBox(g, 10, 22.35, 1.7, oz - 2, 2.7, 3.4, 0.24, wallMat, true);
-    this.addBox(g, 10, 22.35, 1.7, oz + 2, 2.7, 3.4, 0.24, wallMat, true);
-    this.addBox(g, 10, 23.7, 1.7, oz - 2.24, 0.24, 3.4, 0.6, wallMat, true);
-    this.addBox(g, 10, 23.7, 1.7, oz + 2.24, 0.24, 3.4, 0.6, wallMat, true);
-    this.addBox(g, 10, 23.95, 1.7, oz - 2.48, 0.7, 3.4, 0.24, wallMat, true);
-    this.addBox(g, 10, 23.95, 1.7, oz + 2.48, 0.7, 3.4, 0.24, wallMat, true);
-    // Solid South wall at Bay 3 (since Bay 3 only has Oda 5139 on the North side -> total 5 rooms!)
-    this.addBox(g, 10, 14, 1.7, oz + 2, 14, 3.4, 0.24, wallMat, true);
+    this.addBox(g, 11, -22.6, 1.7, oz - 2, 3.2, 3.4, 0.24, wallMat, true);
+    this.addBox(g, 11, -22.6, 1.7, oz + 2, 3.2, 3.4, 0.24, wallMat, true);
+    this.addBox(g, 11, 22.35, 1.7, oz - 2, 2.7, 3.4, 0.24, wallMat, true);
+    this.addBox(g, 11, 22.35, 1.7, oz + 2, 2.7, 3.4, 0.24, wallMat, true);
+    this.addBox(g, 11, 23.7, 1.7, oz - 2.24, 0.24, 3.4, 0.6, wallMat, true);
+    this.addBox(g, 11, 23.7, 1.7, oz + 2.24, 0.24, 3.4, 0.6, wallMat, true);
+    this.addBox(g, 11, 23.95, 1.7, oz - 2.48, 0.7, 3.4, 0.24, wallMat, true);
+    this.addBox(g, 11, 23.95, 1.7, oz + 2.48, 0.7, 3.4, 0.24, wallMat, true);
+    // Solid South wall at Bay 3 (since Bay 3 only has Oda 5139 on the North side)
+    this.addBox(g, 11, 14, 1.7, oz + 2, 14, 3.4, 0.24, wallMat, true);
 
-    // Kat 10 Briefing Board on the South-East wall opposite Oda 5139
+    // Kat 11 Briefing Board on the South-East wall opposite Oda 5139
     const briefSign = new THREE.Mesh(
       new THREE.PlaneGeometry(4.4, 1.35),
       makeSignMaterial(
         [
-          'KAT 10 · 5139 ÖZEL KARANTİNA',
-          '1) Oda 1001 (Boru Ağı) ve Oda 1002 (Çarklar) mühürlerini çöz.',
+          'KAT 11 · 5139 ÖZEL KARANTİNA',
+          '1) Oda 1101 (Boru Ağı) ve Oda 1102 (Çarklar) mühürlerini çöz.',
           '2) Doktor/Hemşire odalarından 6 Şifre Kâğıdını topla.',
-          '3) 10 Anahtarla Batıdaki Teras Tahliye Kapısından çık.',
+          '3) 11 Anahtarla Batıdaki Teras Tahliye Kapısından çık.',
         ],
         4.4,
         1.35,
@@ -2779,8 +3380,8 @@ export class HospitalEngine {
       });
     });
 
-    // Walkable Two-Door East Elevator & Cabin (Kat 10)
-    this.buildElevatorAssembly(g, 10, oz, wallMat, trimMat);
+    // Walkable Two-Door East Elevator & Cabin (Kat 11)
+    this.buildElevatorAssembly(g, 11, oz, wallMat, trimMat);
 
     // Corridor Lights
     const housingMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.35 });
@@ -2797,7 +3398,7 @@ export class HospitalEngine {
       pl.position.set(lx, 3.05, oz);
       g.add(pl);
       this.flickerLights.push({
-        floor: 10,
+        floor: 11,
         light: pl,
         bulb,
         baseIntensity: 0.95,
@@ -2806,13 +3407,10 @@ export class HospitalEngine {
       });
     });
 
-    this.buildFloorInfrastructure(g, 10, oz);
+    this.buildFloorInfrastructure(g, 11, oz);
 
-    // Build EXACTLY 3 Rooms on Kat 10 (Oda 1001, Oda 1002, Oda 5139):
-    // 1) Oda 1001 (cx=-7, s=-1, Boru Ağı)
-    // 2) Oda 1002 (cx=-7, s=+1, Pirinç Çarklar)
-    // 3) Oda 5139 (cx=+14, s=-1)
-    const rooms10: {
+    // Build EXACTLY 3 Rooms on Kat 11 (Oda 1101, Oda 1102, Oda 5139)
+    const rooms11: {
       cx: number;
       s: -1 | 1;
       roomNum: number;
@@ -2820,27 +3418,27 @@ export class HospitalEngine {
       is5139?: boolean;
       hasHidden?: boolean;
     }[] = [
-      { cx: -7, s: -1, roomNum: 1001, label: '1001 · BORU AĞI' },
-      { cx: -7, s: 1, roomNum: 1002, label: '1002 · ÇARK&DİŞLİ', hasHidden: true },
+      { cx: -7, s: -1, roomNum: 1101, label: '1101 · BORU AĞI' },
+      { cx: -7, s: 1, roomNum: 1102, label: '1102 · ÇARK&DİŞLİ', hasHidden: true },
       { cx: 14, s: -1, roomNum: 5139, label: '5139 · KARANTİNA', is5139: true },
     ];
 
-    rooms10.forEach((rm) => {
+    rooms11.forEach((rm) => {
       const { cx, s } = rm;
       const doorZ = oz + s * 2;
       const backZ = oz + s * 10;
 
       // Front doorway walls (14m span: 5.8m left + 2.4m door + 5.8m right)
-      this.addBox(g, 10, cx - 4.1, 1.7, doorZ, 5.8, 3.4, 0.24, wallMat, true);
-      this.addBox(g, 10, cx + 4.1, 1.7, doorZ, 5.8, 3.4, 0.24, wallMat, true);
-      this.addBox(g, 10, cx, 2.95, doorZ, 2.4, 0.9, 0.24, wallMat, false);
-      this.addBox(g, 10, cx - 1.24, 1.25, doorZ, 0.1, 2.5, 0.3, trimMat, false);
-      this.addBox(g, 10, cx + 1.24, 1.25, doorZ, 0.1, 2.5, 0.3, trimMat, false);
+      this.addBox(g, 11, cx - 4.1, 1.7, doorZ, 5.8, 3.4, 0.24, wallMat, true);
+      this.addBox(g, 11, cx + 4.1, 1.7, doorZ, 5.8, 3.4, 0.24, wallMat, true);
+      this.addBox(g, 11, cx, 2.95, doorZ, 2.4, 0.9, 0.24, wallMat, false);
+      this.addBox(g, 11, cx - 1.24, 1.25, doorZ, 0.1, 2.5, 0.3, trimMat, false);
+      this.addBox(g, 11, cx + 1.24, 1.25, doorZ, 0.1, 2.5, 0.3, trimMat, false);
 
       // Side walls of the 14m bay
-      this.addBox(g, 10, cx - 7, 1.7, oz + s * 6, 0.24, 3.4, 8, wallMat, true);
+      this.addBox(g, 11, cx - 7, 1.7, oz + s * 6, 0.24, 3.4, 8, wallMat, true);
       if (cx === 14 || cx === 0) {
-        this.addBox(g, 10, cx + 7, 1.7, oz + s * 6, 0.24, 3.4, 8, wallMat, true);
+        this.addBox(g, 11, cx + 7, 1.7, oz + s * 6, 0.24, 3.4, 8, wallMat, true);
       }
 
       // Room Plaque
@@ -2859,11 +3457,11 @@ export class HospitalEngine {
       plaque.rotation.y = s < 0 ? 0 : Math.PI;
       g.add(plaque);
 
-      // Back wall: Oda 1004 gets Hidden Door #10; others get sky-reactive windows
+      // Back wall: Oda 1102 gets Hidden Door #11; others get sky-reactive windows
       if (rm.hasHidden) {
-        this.addBox(g, 10, cx - 4.1, 1.7, backZ, 5.8, 3.4, 0.24, wallMat, true);
-        this.addBox(g, 10, cx + 4.1, 1.7, backZ, 5.8, 3.4, 0.24, wallMat, true);
-        this.addBox(g, 10, cx, 2.95, backZ, 2.4, 0.9, 0.24, wallMat, false);
+        this.addBox(g, 11, cx - 4.1, 1.7, backZ, 5.8, 3.4, 0.24, wallMat, true);
+        this.addBox(g, 11, cx + 4.1, 1.7, backZ, 5.8, 3.4, 0.24, wallMat, true);
+        this.addBox(g, 11, cx, 2.95, backZ, 2.4, 0.9, 0.24, wallMat, false);
 
         const secCenterZ = backZ + s * 2.4;
         const secFloor = new THREE.Mesh(
@@ -2873,10 +3471,10 @@ export class HospitalEngine {
         secFloor.rotation.x = -Math.PI / 2;
         secFloor.position.set(cx, 0.01, secCenterZ);
         g.add(secFloor);
-        this.addBox(g, 10, cx, 3.4, secCenterZ, 4.8, 0.15, 5.0, ceilMat, false);
-        this.addBox(g, 10, cx - 2.3, 1.7, secCenterZ, 0.24, 3.4, 4.8, wallMat, true);
-        this.addBox(g, 10, cx + 2.3, 1.7, secCenterZ, 0.24, 3.4, 4.8, wallMat, true);
-        this.addBox(g, 10, cx, 1.7, backZ + s * 4.8, 4.8, 3.4, 0.24, wallMat, true);
+        this.addBox(g, 11, cx, 3.4, secCenterZ, 4.8, 0.15, 5.0, ceilMat, false);
+        this.addBox(g, 11, cx - 2.3, 1.7, secCenterZ, 0.24, 3.4, 4.8, wallMat, true);
+        this.addBox(g, 11, cx + 2.3, 1.7, secCenterZ, 0.24, 3.4, 4.8, wallMat, true);
+        this.addBox(g, 11, cx, 1.7, backZ + s * 4.8, 4.8, 3.4, 0.24, wallMat, true);
 
         const secLight = new THREE.PointLight(0xfbbf24, 0.9, 7, 1.8);
         secLight.position.set(cx, 2.5, secCenterZ);
@@ -2900,13 +3498,13 @@ export class HospitalEngine {
           maxX: cx + 1.25,
           minZ: backZ - 0.22,
           maxZ: backZ + 0.22,
-          floor: 10,
+          floor: 11,
           active: true,
         };
         this.colliders.push(hdCol);
         const hdObj: HiddenDoorObj = {
-          id: 'hd_10',
-          floor: 10,
+          id: 'hd_11',
+          floor: 11,
           mesh: hdGroup,
           collider: hdCol,
           closedPos: new THREE.Vector3(cx, 0, backZ),
@@ -2916,8 +3514,8 @@ export class HospitalEngine {
         this.hiddenDoors.push(hdObj);
 
         this.interactables.push({
-          id: 'hd_trig_10',
-          floor: 10,
+          id: 'hd_trig_11',
+          floor: 11,
           x: cx,
           z: backZ - s * 0.9,
           radius: 2.4,
@@ -2927,24 +3525,24 @@ export class HospitalEngine {
             this.openPuzzle({
               kind: 'sliding_bolt',
               variant: 2,
-              title: 'Kat 10 · Oda 1002 · Usta Çelik Sürgü Kilidi',
-              description: 'Oda 1002 arka duvarındaki çelik paneli kaydırmak için 22 hamlelik usta sürgü mekanizmasını çöz.',
+              title: 'Kat 11 · Oda 1102 · Usta Çelik Sürgü Kilidi',
+              description: 'Oda 1102 arka duvarındaki çelik paneli kaydırmak için 22 hamlelik usta sürgü mekanizmasını çöz.',
               onSolve: () => {
                 hdObj.opened = true;
                 hdObj.collider.active = false;
-                this.puzzlesSolved.add('hd_puzzle_10');
+                this.puzzlesSolved.add('hd_puzzle_11');
                 this.audio.playHiddenDoorSlide();
-                this.say('Gizli Kapı', 'Usta sürgü çözüldü! Oda 1002’nin arkasındaki çelik panel kaydı, son anahtar içeride.', true);
+                this.say('Gizli Kapı', 'Usta sürgü çözüldü! Oda 1102’nin arkasındaki çelik panel kaydı, son anahtar içeride.', true);
                 this.emitSnapshot();
               },
             });
           },
         });
 
-        const key10 = this.keys.find((k) => k.floor === 10)!;
-        this.spawnKeyPickup(g, 10, cx, secCenterZ, key10);
+        const key11 = this.keys.find((k) => k.floor === 11)!;
+        this.spawnKeyPickup(g, 11, cx, secCenterZ, key11);
       } else {
-        this.addBox(g, 10, cx, 1.7, backZ, 14, 3.4, 0.24, wallMat, true);
+        this.addBox(g, 11, cx, 1.7, backZ, 14, 3.4, 0.24, wallMat, true);
         const winZ = backZ - s * 0.14;
         const winFrameMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.65, roughness: 0.3 });
         const winGlassMat = new THREE.MeshStandardMaterial({
@@ -2959,35 +3557,35 @@ export class HospitalEngine {
         winGlass.position.set(cx + 0.5, 1.75, winZ);
         winGlass.rotation.y = s > 0 ? Math.PI : 0;
         g.add(winGlass);
-        this.addBox(g, 10, cx + 0.5, 0.98, winZ, 3.4, 0.08, 0.18, winFrameMat, false);
-        this.addBox(g, 10, cx + 0.5, 2.52, winZ, 3.4, 0.08, 0.14, winFrameMat, false);
+        this.addBox(g, 11, cx + 0.5, 0.98, winZ, 3.4, 0.08, 0.18, winFrameMat, false);
+        this.addBox(g, 11, cx + 0.5, 2.52, winZ, 3.4, 0.08, 0.14, winFrameMat, false);
       }
 
       if (!rm.is5139) {
-        this.furnishRoom(g, 10, cx, oz, s, rm.roomNum);
+        this.furnishRoom(g, 11, cx, oz, s, rm.roomNum);
       }
     });
 
-    // Hard Puzzles in Rooms 1001 & 1002 (Total 2 Seal Lamps for 2 rooms)
+    // Hard Puzzles in Rooms 1101 & 1102 (Total 2 Seal Lamps for 2 rooms)
     const updateSealLamp = (idx: number) => {
       if (this.floor10SealMats[idx]) {
         this.floor10SealMats[idx].color.setHex(0x4ade80);
       }
     };
 
-    // Oda 1001: 6x6 Rotating Copper Pipe & Valve Flow Network (Seal 1/2)
-    this.spawnTerminal(g, 10, -7, oz - 6.8, 0x34d399, 'MÜHÜR I · 6×6 BORU', 'E: Mühür I (6×6 Boru Ağı) Kilidini Çöz', () => {
-      if (this.puzzlesSolved.has('seal_1001')) {
-        this.say('Mühür I', 'Oda 1001 boru ağı mührü zaten çözüldü.');
+    // Oda 1101: 6x6 Rotating Copper Pipe & Valve Flow Network (Seal 1/2)
+    this.spawnTerminal(g, 11, -7, oz - 6.8, 0x34d399, 'MÜHÜR I · 6×6 BORU', 'E: Mühür I (6×6 Boru Ağı) Kilidini Çöz', () => {
+      if (this.puzzlesSolved.has('seal_1101')) {
+        this.say('Mühür I', 'Oda 1101 boru ağı mührü zaten çözüldü.');
         return;
       }
       this.openPuzzle({
         kind: 'pipe_network',
         variant: 1,
-        title: 'Kat 10 · Oda 1001 · 6×6 Bakır Boru Ağı (Mühür I)',
+        title: 'Kat 11 · Oda 1101 · 6×6 Bakır Boru Ağı (Mühür I)',
         description: 'Büyük 6×6 bakır boru ağını sol üst girişten sağ alt çıkış vanasına kesintisiz bağla.',
         onSolve: () => {
-          this.puzzlesSolved.add('seal_1001');
+          this.puzzlesSolved.add('seal_1101');
           updateSealLamp(0);
           this.audio.playDoorUnlock();
           this.say('Oda 5139 Mührü', 'Mühür I/II kırıldı! Oda 5139 üzerindeki 1. ışık yeşile döndü.');
@@ -2996,19 +3594,19 @@ export class HospitalEngine {
       });
     });
 
-    // Oda 1002: 5 Interlocking Toothed Brass Gears (Seal 2/2)
-    this.spawnTerminal(g, 10, -7, oz + 6.8, 0xfbbf24, 'MÜHÜR II · 5’Lİ ÇARK', 'E: Mühür II (5’li Kenetli Çark) Kilidini Çöz', () => {
-      if (this.puzzlesSolved.has('seal_1002')) {
-        this.say('Mühür II', 'Oda 1002 çark mührü zaten çözüldü.');
+    // Oda 1102: 5 Interlocking Toothed Brass Gears (Seal 2/2)
+    this.spawnTerminal(g, 11, -7, oz + 6.8, 0xfbbf24, 'MÜHÜR II · 5’Lİ ÇARK', 'E: Mühür II (5’li Kenetli Çark) Kilidini Çöz', () => {
+      if (this.puzzlesSolved.has('seal_1102')) {
+        this.say('Mühür II', 'Oda 1102 çark mührü zaten çözüldü.');
         return;
       }
       this.openPuzzle({
         kind: 'coupled_gears',
         variant: 1,
-        title: 'Kat 10 · Oda 1002 · 5’li Kenetli Pirinç Çarklar (Mühür II)',
+        title: 'Kat 11 · Oda 1102 · 5’li Kenetli Pirinç Çarklar (Mühür II)',
         description: 'Her çark iki komşusunu da döndürür! Beş pirinç dişliyi de Elmas sembolünde kilitle.',
         onSolve: () => {
-          this.puzzlesSolved.add('seal_1002');
+          this.puzzlesSolved.add('seal_1102');
           updateSealLamp(1);
           this.audio.playDoorUnlock();
           this.say('Oda 5139 Mührü', 'Mühür II/II kırıldı! Artık şifre kâğıtlarıyla Oda 5139’u açabilirsin!');
@@ -3017,9 +3615,9 @@ export class HospitalEngine {
       });
     });
 
-    // Oda 5139 Armored Door (cx = 14, doorZ = oz - 2) + 4 Seal Lamps
+    // Oda 5139 Armored Door (cx = 14, doorZ = oz - 2) + 2 Seal Lamps
     const d5139Mat = new THREE.MeshStandardMaterial({ color: 0x450a0a, metalness: 0.7, roughness: 0.3 });
-    const door5139 = this.addBox(g, 10, 14, 1.25, oz - 2, 2.35, 2.5, 0.24, d5139Mat, true);
+    const door5139 = this.addBox(g, 11, 14, 1.25, oz - 2, 2.35, 2.5, 0.24, d5139Mat, true);
     const col5139 = this.colliders[this.colliders.length - 1];
 
     const pad5139 = new THREE.Mesh(
@@ -3039,7 +3637,7 @@ export class HospitalEngine {
 
     const lock5139: LockedDoorObj = {
       id: 'door_5139',
-      floor: 10,
+      floor: 11,
       mesh: door5139,
       collider: col5139,
       closedX: 14,
@@ -3050,23 +3648,23 @@ export class HospitalEngine {
 
     this.interactables.push({
       id: 'door_5139_pad',
-      floor: 10,
+      floor: 11,
       x: 14,
       z: oz - 1.1,
       radius: 2.5,
       getLabel: () => 'E: Oda 5139 Güvenlik Kilidini Aç',
       isAvailable: () => !lock5139.opened,
       onInteract: () => {
-        const sealIds = ['seal_1001', 'seal_1002'];
+        const sealIds = ['seal_1101', 'seal_1102'];
         const missingRooms = sealIds
-          .map((id, i) => (this.puzzlesSolved.has(id) ? null : `Oda ${1001 + i}`))
+          .map((id, i) => (this.puzzlesSolved.has(id) ? null : `Oda ${1101 + i}`))
           .filter(Boolean);
 
         if (missingRooms.length > 0) {
           this.audio.playLockedDoor();
           this.say(
             'Oda 5139 Mühürlü',
-            `Tuş takımı elektrik almıyor! Önce Kat 10’daki şu odaların zorlu bulmacalarını çöz: ${missingRooms.join(', ')}.`
+            `Tuş takımı elektrik almıyor! Önce Kat 11’deki şu odaların zorlu bulmacalarını çöz: ${missingRooms.join(', ')}.`
           );
           return;
         }
@@ -3099,7 +3697,7 @@ export class HospitalEngine {
 
     this.interactables.push({
       id: 'enter_5139_inner',
-      floor: 10,
+      floor: 11,
       x: 14,
       z: oz - 5.2,
       radius: 2.5,
@@ -3108,12 +3706,12 @@ export class HospitalEngine {
       onInteract: () => this.enterInnerChamber(),
     });
 
-    // Final Exit Door at West End of Kat 10 (x = -23.6, z = oz)
+    // Final Exit Door at West End of Kat 11 (x = -23.6, z = oz)
     const blastMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.85, roughness: 0.25 });
-    this.addBox(g, 10, -23.6, 1.4, oz, 0.3, 2.8, 3.4, blastMat, false);
+    this.addBox(g, 11, -23.6, 1.4, oz, 0.3, 2.8, 3.4, blastMat, false);
     const exitSign = new THREE.Mesh(
       new THREE.PlaneGeometry(2.6, 0.55),
-      makeSignMaterial('TAHLİYE ÇIKIŞI (10 ANAHTAR)', 2.6, 0.55, '#072214', '#4ade80', this.maxAniso)
+      makeSignMaterial('TAHLİYE ÇIKIŞI (11 ANAHTAR)', 2.6, 0.55, '#072214', '#4ade80', this.maxAniso)
     );
     exitSign.position.set(-23.4, 2.95, oz);
     exitSign.rotation.y = Math.PI / 2;
@@ -3121,7 +3719,7 @@ export class HospitalEngine {
 
     this.interactables.push({
       id: 'final_exit_door',
-      floor: 10,
+      floor: 11,
       x: -22.5,
       z: oz,
       radius: 2.8,
@@ -3133,14 +3731,14 @@ export class HospitalEngine {
           this.audio.playLockedDoor();
           const list = missing.slice(0, 4).map((k) => `Kat ${k.floor}`).join(', ');
           const more = missing.length > 4 ? ` (+${missing.length - 4} kat daha)` : '';
-          this.say('Tahliye Kapısı Kilitli', `Kaçış için 10 anahtarın tamamı şart! Eksikler: ${list}${more}`);
+          this.say('Tahliye Kapısı Kilitli', `Kaçış için 11 anahtarın tamamı şart! Eksikler: ${list}${more}`);
           return;
         }
         this.openPuzzle({
           kind: 'boiler_tanks',
           variant: 2,
-          title: 'Kat 10 · Teras Tahliye Kazan Kilidi (12/7/5L)',
-          description: '10 anahtarın tamamı yuvalarına oturdu! Çatı tahliye kapağını açmak için 12L, 7L ve 5L kazanlarda tam 6L + 6L basınç dengele.',
+          title: 'Kat 11 · Teras Tahliye Kazan Kilidi (12/7/5L)',
+          description: '11 anahtarın tamamı yuvalarına oturdu! Çatı tahliye kapağını açmak için 12L, 7L ve 5L kazanlarda tam 6L + 6L basınç dengele.',
           onSolve: () => {
             this.triggerVictory();
           },
@@ -3163,7 +3761,7 @@ export class HospitalEngine {
       new THREE.PointsMaterial({ color: meta.lightHex, size: 0.045, transparent: true, opacity: 0.4, depthWrite: false })
     );
     g.add(dust);
-    this.dustPoints[10] = dust;
+    this.dustPoints[11] = dust;
   }
 
   private buildInner5139(): void {
@@ -3270,6 +3868,16 @@ export class HospitalEngine {
     this.innerShadow.position.set(0, 0, zCenter - 6);
     g.add(this.innerShadow);
 
+    // Side 5139 Mini Bio-Lab Station next to the Antidote Bed
+    const labBenchMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.3 });
+    this.addBox(g, 99, -3.2, 0.45, zCenter - 16.5, 1.6, 0.9, 0.8, labBenchMat, true);
+    const tubeMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+    [-3.6, -3.3, -3.0].forEach((tx) => {
+      const vt = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.28, 10), tubeMat);
+      vt.position.set(tx, 1.05, zCenter - 16.5);
+      g.add(vt);
+    });
+
     // Final Bed + Antidote Protocol
     this.addBox(g, 99, 0, 0.4, zCenter - 17, 1.6, 0.8, 3.0, bedMat, true);
     const antiGroup = new THREE.Group();
@@ -3298,15 +3906,15 @@ export class HospitalEngine {
         this.hasAntidote = true;
         antiGroup.visible = false;
         this.audio.playKeyPickup();
-        this.say('Antidot Protokolü', 'Gerçek hafızan geri döndü! Şimdi arkadaki kapıdan Kat 10’a dön ve teras kapısından kaç!', true);
+        this.say('Antidot Protokolü', 'Gerçek hafızan geri döndü! Şimdi arkadaki kapıdan Kat 11’e dön ve teras kapısından kaç!', true);
         this.emitSnapshot();
       },
     });
 
-    // Return door back to Kat 10
+    // Return door back to Kat 11
     const retSign = new THREE.Mesh(
       new THREE.PlaneGeometry(2.2, 0.55),
-      makeSignMaterial('KAT 10’A DÖN', 2.2, 0.55, '#190a10', '#fda4af', this.maxAniso)
+      makeSignMaterial('KAT 11’E DÖN', 2.2, 0.55, '#190a10', '#fda4af', this.maxAniso)
     );
     retSign.position.set(0, 2.2, zCenter + 20.7);
     retSign.rotation.y = Math.PI;
@@ -3318,7 +3926,7 @@ export class HospitalEngine {
       x: 0,
       z: zCenter + 19.2,
       radius: 2.6,
-      getLabel: () => 'E: Kat 10 Koridoruna Dön',
+      getLabel: () => 'E: Kat 11 Koridoruna Dön',
       isAvailable: () => true,
       onInteract: () => this.exitInnerChamber(),
     });
@@ -5337,6 +5945,7 @@ export class HospitalEngine {
         basementCluesFoundIds: this.basementClues.filter((c) => c.found).map((c) => c.id),
         pharmacyKits: this.pharmacyKits,
         treatedPatientIds: Array.from(this.treatedPatients),
+        labSamplesFoundIds: Array.from(this.labSamples),
       };
       window.localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(data));
       this.lastSavedAt = data.savedAt;
@@ -5398,6 +6007,7 @@ export class HospitalEngine {
       this.basementHiddenKeyFound = Boolean(d.basementHiddenKeyFound);
       this.pharmacyKits = typeof d.pharmacyKits === 'number' ? d.pharmacyKits : 0;
       this.treatedPatients = new Set(d.treatedPatientIds ?? []);
+      this.labSamples = new Set(d.labSamplesFoundIds ?? []);
       const bClueSet = new Set(d.basementCluesFoundIds ?? []);
       this.basementClues.forEach((c) => {
         c.found = bClueSet.has(c.id);
@@ -5416,8 +6026,12 @@ export class HospitalEngine {
         ld.mesh.position.x = ld.opened ? ld.openX : ld.closedX;
       }
 
-      // Sync Kat 10 Seal Lamps & all collectible pickup meshes
-      ['seal_1001', 'seal_1002'].forEach((sid, idx) => {
+      // Migrate legacy seal IDs if loading an older save
+      if (this.puzzlesSolved.has('seal_1001')) this.puzzlesSolved.add('seal_1101');
+      if (this.puzzlesSolved.has('seal_1002')) this.puzzlesSolved.add('seal_1102');
+
+      // Sync Kat 11 Seal Lamps & all collectible pickup meshes
+      ['seal_1101', 'seal_1102'].forEach((sid, idx) => {
         if (this.floor10SealMats[idx]) {
           this.floor10SealMats[idx].color.setHex(this.puzzlesSolved.has(sid) ? 0x4ade80 : 0xef4444);
         }
@@ -6041,12 +6655,12 @@ export class HospitalEngine {
       if (target === 'basement') {
         this.enterBasement(false);
       } else {
-        this.setFloor(10);
+        this.setFloor(11);
         this.elevatorDoorsTargetOpen = true;
         this.elevatorOpenAmount = 1;
-        this.syncElevatorRigImmediate(10, 1);
+        this.syncElevatorRigImmediate(11, 1);
         this.say(
-          'Şifa Hastanesi · Kat 10',
+          'Şifa Hastanesi · Kat 11',
           'Küllerden dış dünyasından hastaneye döndün! Asansör hemen arkanda (Doğu ucu); kapısı açık, girip istediğin alt kata inebilirsin.'
         );
       }
@@ -6081,14 +6695,14 @@ export class HospitalEngine {
   private exitInnerChamber(): void {
     this.inInner5139 = false;
     Object.entries(this.floorGroups).forEach(([k, grp]) => {
-      grp.visible = Number(k) === 10;
+      grp.visible = Number(k) === 11;
     });
     this.stalker.group.visible = false;
     this.player.x = 14;
-    this.player.z = FLOOR_Z[10] - 1.2;
+    this.player.z = FLOOR_Z[11] - 1.2;
     this.player.yaw = Math.PI;
     this.updateDayNightAtmosphere(0.016);
-    this.say('Kat 10', '5139’dan çıktın! 10 anahtarla batıdaki Teras Tahliye Kapısından kaçabilirsin.');
+    this.say('Kat 11', '5139’dan çıktın! 11 anahtarla batıdaki Teras Tahliye Kapısından kaçabilirsin.');
     this.emitSnapshot();
   }
 
@@ -6124,19 +6738,19 @@ export class HospitalEngine {
     if (this.worldsMerged && this.hasAntidote) {
       this.endingGood = true;
       this.endingTitle = 'BİRLEŞİK EVREN · 3 MİLYAR YIL SONRA KURTULUŞ';
-      this.endingText = `Hem 10 katlı Şifa Hastanesi’nin 10 anahtarı ve 5139 Antidotunu hem de 3 milyar yıl sonraki Bodrum’un Zaman Çekirdeğini birleştirerek zaman döngüsünü tamamen kırdın! (${timeStr})`;
+      this.endingText = `Hem 11 katlı Şifa Hastanesi’nin 11 anahtarı ve 5139 Antidotunu hem de 3 milyar yıl sonraki Bodrum’un Zaman Çekirdeğini birleştirerek zaman döngüsünü tamamen kırdın! (${timeStr})`;
     } else if (this.worldsMerged) {
       this.endingGood = true;
       this.endingTitle = 'BİRLEŞİK BOYUT · ZAMAN KAÇIŞI';
-      this.endingText = `3 milyar yıl sonraki Bodrum’dan sağ çıkıp iki oyunu birleştirdin ve 10 anahtarla hastanenin teras kapısından kaçtın! (${timeStr})`;
+      this.endingText = `3 milyar yıl sonraki Bodrum’dan sağ çıkıp iki oyunu birleştirdin ve 11 anahtarla hastanenin teras kapısından kaçtın! (${timeStr})`;
     } else if (this.hasAntidote) {
       this.endingGood = true;
       this.endingTitle = 'GERÇEK KURTULUŞ · 5139 ANTİDOT SONU';
-      this.endingText = `10 katlı Şifa Hastanesi’nin tüm gizli kapılarını açtın, 10 anahtarı topladın, Kat 10’daki 2 zorlu mührü kırıp Oda 5139’daki Antidot Protokolünü ele geçirdin! (${timeStr})`;
+      this.endingText = `11 katlı Şifa Hastanesi’nin tüm gizli kapılarını açtın, 11 anahtarı topladın, Kat 10 Laboratuvarını ve Kat 11’deki 2 zorlu mührü kırıp Oda 5139’daki Antidot Protokolünü ele geçirdin! (${timeStr})`;
     } else {
       this.endingGood = true;
-      this.endingTitle = '10 KATTAN KAÇIŞ';
-      this.endingText = `10 kat boyunca tüm gizli kapıları bulup 10 anahtarı toplayarak teras kapısından sağ çıktın! Oda 5139’un sırrı ise içeride keşfedilmeyi bekliyor... (${timeStr})`;
+      this.endingTitle = '11 KATTAN KAÇIŞ';
+      this.endingText = `11 kat boyunca tüm gizli kapıları bulup 11 anahtarı toplayarak teras kapısından sağ çıktın! Oda 5139’un sırrı ise içeride keşfedilmeyi bekliyor... (${timeStr})`;
     }
     this.emitSnapshot();
   }
@@ -6269,12 +6883,12 @@ export class HospitalEngine {
       if (!this.puzzlesSolved.has('base_p14')) return `Bodrum ${tag}: Bölme I 5x5 Usta Güç Matrisini (14/15) çöz`;
       if (!this.puzzlesSolved.has('base_p15')) return `Bodrum ${tag}: Bölme J Büyük Sürgü Kilidini (15/15) çöz`;
       if (!this.worldsMerged) return '15/15 Tamam! Doğu ucundaki Çıkış Geçidine 491783 gir ve Küllerden 3D’ye çık!';
-      return 'Doğu geçidinden Küllerden 3D dış dünyasına çık ya da asansörle Kat 10’a dön!';
+      return 'Doğu geçidinden Küllerden 3D dış dünyasına çık ya da asansörle Kat 11’e dön!';
     }
     if (this.inInner5139) {
       if (!this.confrontationTriggered) return 'Oda 5139’daki Gizemli Adamın yanına yaklaş';
       return this.hasAntidote
-        ? 'Oda 5139’dan Kat 10’a dön ve batıdaki Teras Çıkışına git'
+        ? 'Oda 5139’dan Kat 11’e dön ve batıdaki Teras Çıkışına git'
         : 'Koridorun sonundaki yataktan Antidot Protokolünü al';
     }
     if (this.currentFloor === 1) {
@@ -6329,17 +6943,32 @@ export class HospitalEngine {
     if (this.currentFloor === 9) {
       if (!this.puzzlesSolved.has('archive_cipher')) return 'Duvar kodlarıyla (6194) Oda 907 Başhekimlik kilidini çöz';
       if (!this.keys[8].found) return 'Oda 901 portresi arkasından Anahtar 9’u al';
-      if (!this.unlockedFloors.has(10)) return 'Oda 906’dan Kat 10 Özel Karantina Kartını al';
-      return 'Asansörle son kata (Kat 10 · 3 Oda) çık!';
+      if (!this.unlockedFloors.has(10)) return 'Oda 906’dan Kat 10 · 5139 Biyo-Laboratuvar Kartını al';
+      return 'Asansörle Kat 10 (5139 Biyo-Laboratuvarı)’na çık';
     }
-    // Floor 10 (3 rooms: 1001, 1002, 5139)
-    const seals = ['seal_1001', 'seal_1002'].filter((id) =>
+    if (this.currentFloor === 10) {
+      if (this.labSamples.size < 3) {
+        return `Kat 10 Lab: Oda 1001, 1002 ve 1005’ten 3 numune topla (${this.labSamples.size}/3)`;
+      }
+      if (!this.puzzlesSolved.has('lab_5139_synthesis')) {
+        return 'Oda 1003’teki 5139 Sentez Konsolu bulmacasını çöz';
+      }
+      if (!this.keys[9].found) {
+        return 'Oda 1004 Biyo-Güvenlik Kasasından 10. Anahtarı al';
+      }
+      if (!this.unlockedFloors.has(11)) {
+        return 'Oda 1003 tezgâhından Kat 11 (Oda 5139) Kartını al';
+      }
+      return 'Asansörle son kata (Kat 11 · Oda 5139) çık!';
+    }
+    // Floor 11 (3 rooms: 1101, 1102, 5139)
+    const seals = ['seal_1101', 'seal_1102'].filter((id) =>
       this.puzzlesSolved.has(id)
     ).length;
-    if (seals < 2) return `Oda 1001 (Boru) ve Oda 1002 (Çark) mühürlerini çöz (${seals}/2)`;
+    if (seals < 2) return `Oda 1101 (Boru) ve Oda 1102 (Çark) mühürlerini çöz (${seals}/2)`;
     if (!this.puzzlesSolved.has('door_5139')) return '6 Şifre Kâğıdındaki kodla (730592) Oda 5139’u aç';
-    if (!this.keys[9].found) return 'Oda 1002 arka duvarındaki gizli panelden 10. Anahtarı al';
-    if (keysCount < 10) return `Eksik anahtarları topla (${keysCount}/10) — Asansörle alt katlara in`;
+    if (!this.keys[10].found) return 'Oda 1102 arka duvarındaki gizli panelden 11. Anahtarı al';
+    if (keysCount < 11) return `Eksik anahtarları topla (${keysCount}/11) — Asansörle alt katlara in`;
     return 'Batı ucundaki Son Teras Tahliye Kapısını aç!';
   }
 
@@ -6457,6 +7086,8 @@ export class HospitalEngine {
         this.selectElevatorFloor(f);
       } else if (e.code === 'Digit0') {
         this.selectElevatorFloor(10);
+      } else if (e.code === 'Minus' || e.code === 'Equal') {
+        this.selectElevatorFloor(11);
       } else if (e.code === 'KeyB') {
         this.selectBasementElevator();
       }
@@ -6798,7 +7429,7 @@ export class HospitalEngine {
           this.saveGame(true);
           this.say(
             'Şifa Hastanesi',
-            'Otomatik kapıdan içeri girdin! 10 katlı hastaneden kaçmak için gizli kapıları bulup 10 anahtarı toplamalısın.'
+            'Otomatik kapıdan içeri girdin! 11 katlı hastaneden kaçmak için gizli kapıları bulup 11 anahtarı toplamalısın.'
           );
           const { isDaytime: nowDay } = getDayPhaseInfo(currentHour);
           if (nowDay) {
@@ -6903,7 +7534,7 @@ export class HospitalEngine {
               THREE.MathUtils.lerp(this.elevatorStartFloor, destNumeric, ease)
             );
             const nextDisplay: FloorId | 'B' =
-              rawNum <= 0 ? 'B' : (Math.max(1, Math.min(10, rawNum)) as FloorId);
+              rawNum <= 0 ? 'B' : (Math.max(1, Math.min(11, rawNum)) as FloorId);
             if (nextDisplay !== this.elevatorDisplayFloor) {
               this.elevatorDisplayFloor = nextDisplay;
               this.audio.playElevatorFloorTick(goingUp);
@@ -7370,7 +8001,7 @@ export class HospitalEngine {
       };
     });
 
-    const floor10SealsSolved = ['seal_1001', 'seal_1002'].filter((id) =>
+    const floor10SealsSolved = ['seal_1101', 'seal_1102'].filter((id) =>
       this.puzzlesSolved.has(id)
     ).length;
 

@@ -32,7 +32,7 @@ export const ElevatorModal: React.FC<ElevatorModalProps> = ({
   onSelectKullerden,
   onClose,
 }) => {
-  const floors: FloorId[] = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+  const floors: FloorId[] = [11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#030506]/88 p-3 backdrop-blur-sm sm:p-4">
@@ -50,7 +50,7 @@ export const ElevatorModal: React.FC<ElevatorModalProps> = ({
 
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1.5 rounded-lg border border-[#f59e0b]/40 bg-[#140e04] px-3 py-1.5 font-mono-num">
-              {!inBasement && currentFloor < 10 && <ArrowUp className="h-3.5 w-3.5 text-[#fbbf24]" />}
+              {!inBasement && currentFloor < 11 && <ArrowUp className="h-3.5 w-3.5 text-[#fbbf24]" />}
               {!inBasement && currentFloor > 1 && <ArrowDown className="h-3.5 w-3.5 text-[#fbbf24]" />}
               <span className="text-lg font-black tracking-wider text-[#fde68a]">
                 {inBasement ? 'B' : `KAT ${currentFloor}`}
@@ -58,7 +58,7 @@ export const ElevatorModal: React.FC<ElevatorModalProps> = ({
             </div>
             <div className="hidden text-right font-mono-num text-[11px] text-[#fbbf24] sm:block">
               <KeyRound className="mr-1 inline h-3 w-3" />
-              {keys.filter((k) => k.found).length}/10
+              {keys.filter((k) => k.found).length}/{keys.length}
             </div>
           </div>
         </div>
@@ -184,7 +184,7 @@ export const ElevatorModal: React.FC<ElevatorModalProps> = ({
 
         <div className="mt-4 flex items-center justify-between border-t border-[#263338] pt-3">
           <span className="text-[11px] text-[#7c9491]">
-            İpucu: Kabin içindeyken klavyeden 1–9 / 0 tuşlarına da basabilirsin.
+            İpucu: Kabin içindeyken klavyeden 1–9 / 0 / - tuşlarına da basabilirsin.
           </span>
           <button
             onClick={onClose}
