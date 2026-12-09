@@ -436,11 +436,19 @@ export class HorrorAudioEngine {
 
   playCassetteTape(): void {
     if (!this.ctx || !this.masterGain || this.muted) return;
-    const now = this.ctx.currentTime;
-    this.playPinkNoiseSlice(now, 0.05, 0.2, 'bandpass', 1200, 600, 1.5, 0.22, 0, 0.002);
-    [329.63, 392, 493.88, 587.33].forEach((f, i) => {
-      this.playBellPartial(f, 0.9, 0.05, now + 0.12 + i * 0.18, 0.45);
-    });
+    const trigger = () => {
+      if (!this.ctx || !this.masterGain || this.muted) return;
+      const now = this.ctx.currentTime;
+      this.playPinkNoiseSlice(now, 0.05, 0.2, 'bandpass', 1200, 600, 1.5, 0.24, 0, 0.002);
+      [329.63, 392, 493.88, 587.33].forEach((f, i) => {
+        this.playBellPartial(f, 0.9, 0.06, now + 0.12 + i * 0.18, 0.45);
+      });
+    };
+    if (this.ctx.state === 'suspended') {
+      void this.ctx.resume().then(trigger).catch(() => {});
+    } else {
+      trigger();
+    }
   }
 
   playFlashlightClick(): void {

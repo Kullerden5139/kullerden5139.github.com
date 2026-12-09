@@ -78,7 +78,6 @@ export const KullerdenOverlay: React.FC<KullerdenOverlayProps> = () => {
 
   const handlePlayAudio = (_rec: LoreRecord) => {
     if (muted) return;
-    audioRef.current?.playCassetteTape();
     iframeRef.current?.contentWindow?.postMessage({ type: 'k3d-stop-audio' }, '*');
   };
 

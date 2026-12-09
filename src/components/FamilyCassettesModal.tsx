@@ -131,15 +131,38 @@ export const FamilyCassettesModal: React.FC<FamilyCassettesModalProps> = ({
   const [isPlaying, setIsPlaying] = useState(false);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const playTimerRef = useRef<number | null>(null);
+  const speechTimerRef = useRef<number | null>(null);
+  const activeNodesRef = useRef<Array<{ stop?: () => void; disconnect?: () => void }>>([]);
+  const utterRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const playSeqRef = useRef(0);
 
   const activeRecord = LORE_RECORDS.find((r) => r.id === selectedId) ?? LORE_RECORDS[0];
   const isUnlocked = foundIds.includes(activeRecord.id);
 
   const stopPlayback = () => {
+    playSeqRef.current += 1;
     if (playTimerRef.current !== null) {
       window.clearTimeout(playTimerRef.current);
       playTimerRef.current = null;
     }
+    if (speechTimerRef.current !== null) {
+      window.clearTimeout(speechTimerRef.current);
+      speechTimerRef.current = null;
+    }
+    activeNodesRef.current.forEach((node) => {
+      try {
+        node.stop?.();
+      } catch {
+        // ignore
+      }
+      try {
+        node.disconnect?.();
+      } catch {
+        // ignore
+      }
+    });
+    activeNodesRef.current = [];
+    utterRef.current = null;
     try {
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
@@ -173,95 +196,213 @@ export const FamilyCassettesModal: React.FC<FamilyCassettesModalProps> = ({
   const playRecordDirect = (rec: LoreRecord) => {
     if (muted) return;
     stopPlayback();
+    const seq = playSeqRef.current;
     setIsPlaying(true);
 
     if (onPlayAudio) {
       onPlayAudio(rec);
     }
 
-    // Play procedural Web Audio click + analog cassette hiss + category synth notes
-    try {
-      const AC =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (AC) {
-        if (!audioCtxRef.current) {
+    let speechSucceeded = false;
+
+    // 1. Reliable Web Audio Cassette Deck (mechanical clack + pink-noise tape hiss + motor hum + warm tape chimes + modulated voice cadence)
+    const startWebAudio = async () => {
+      try {
+        const AC =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (!AC) return;
+        if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') {
           audioCtxRef.current = new AC();
         }
         const ctx = audioCtxRef.current;
         if (ctx.state === 'suspended') {
-          void ctx.resume();
+          await ctx.resume();
         }
-        const now = ctx.currentTime;
+        if (playSeqRef.current !== seq) return;
 
-        // Tape hiss buffer
-        const len = Math.floor(ctx.sampleRate * 2.4);
-        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-        const data = buf.getChannelData(0);
-        for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * 0.3;
+        const now = ctx.currentTime + 0.015;
+        const master = ctx.createGain();
+        master.gain.setValueAtTime(0.85, now);
+        master.connect(ctx.destination);
+        activeNodesRef.current.push(master);
 
-        const src = ctx.createBufferSource();
-        src.buffer = buf;
+        // Pink noise buffer (warmer, natural analog tape floor)
+        const len = Math.floor(ctx.sampleRate * 3.0);
+        const pinkBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const pd = pinkBuf.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          b0 = 0.99886 * b0 + w * 0.0555179;
+          b1 = 0.99332 * b1 + w * 0.0750759;
+          b2 = 0.969 * b2 + w * 0.153852;
+          b3 = 0.8665 * b3 + w * 0.3104856;
+          b4 = 0.55 * b4 + w * 0.5329522;
+          b5 = -0.7616 * b5 - w * 0.016898;
+          pd[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.09;
+          b6 = w * 0.115926;
+        }
+
+        // Mechanical cassette button click-clack (2 quick thuds)
+        [0, 0.075].forEach((offset, idx) => {
+          const ct = now + offset;
+          const clackOsc = ctx.createOscillator();
+          const clackG = ctx.createGain();
+          clackOsc.type = 'triangle';
+          clackOsc.frequency.setValueAtTime(idx === 0 ? 145 : 230, ct);
+          clackOsc.frequency.exponentialRampToValueAtTime(55, ct + 0.05);
+          clackG.gain.setValueAtTime(0.001, ct);
+          clackG.gain.linearRampToValueAtTime(0.26, ct + 0.006);
+          clackG.gain.exponentialRampToValueAtTime(0.001, ct + 0.065);
+          clackOsc.connect(clackG);
+          clackG.connect(master);
+          clackOsc.start(ct);
+          clackOsc.stop(ct + 0.07);
+          activeNodesRef.current.push(clackOsc);
+        });
+
+        // Subtle cassette motor hum (60 Hz + 120 Hz harmonic)
+        const motorOsc = ctx.createOscillator();
+        const motorG = ctx.createGain();
+        motorOsc.type = 'sine';
+        motorOsc.frequency.setValueAtTime(62, now);
+        motorG.gain.setValueAtTime(0.001, now);
+        motorG.gain.linearRampToValueAtTime(0.032, now + 0.25);
+        motorG.gain.setValueAtTime(0.03, now + 5.8);
+        motorG.gain.exponentialRampToValueAtTime(0.001, now + 6.6);
+        motorOsc.connect(motorG);
+        motorG.connect(master);
+        motorOsc.start(now);
+        motorOsc.stop(now + 6.7);
+        activeNodesRef.current.push(motorOsc);
+
+        // Warm analog tape hiss bed
+        const hissSrc = ctx.createBufferSource();
+        hissSrc.buffer = pinkBuf;
+        hissSrc.loop = true;
         const bp = ctx.createBiquadFilter();
         bp.type = 'bandpass';
-        bp.frequency.value = rec.category === 'alien' ? 2100 : 1250;
-        bp.Q.value = 1.6;
-        const hissGain = ctx.createGain();
-        hissGain.gain.setValueAtTime(0.001, now);
-        hissGain.gain.linearRampToValueAtTime(0.06, now + 0.12);
-        hissGain.gain.exponentialRampToValueAtTime(0.001, now + 2.35);
-        src.connect(bp);
-        bp.connect(hissGain);
-        hissGain.connect(ctx.destination);
-        src.start(now);
-        src.stop(now + 2.4);
+        bp.frequency.value = rec.category === 'alien' ? 1950 : 1200;
+        bp.Q.value = 1.1;
+        const hissG = ctx.createGain();
+        hissG.gain.setValueAtTime(0.001, now);
+        hissG.gain.linearRampToValueAtTime(0.085, now + 0.16);
+        hissG.gain.setValueAtTime(0.055, now + 5.6);
+        hissG.gain.exponentialRampToValueAtTime(0.001, now + 6.6);
+        hissSrc.connect(bp);
+        bp.connect(hissG);
+        hissG.connect(master);
+        hissSrc.start(now);
+        hissSrc.stop(now + 6.7);
+        activeNodesRef.current.push(hissSrc);
 
+        // Warm atmospheric cassette theme notes
         const waveType: OscillatorType =
           rec.category === 'alien' ? 'sawtooth' : rec.category === 'train' ? 'triangle' : 'sine';
         rec.tone.forEach((freq, idx) => {
-          const st = now + 0.16 + idx * 0.38;
+          const st = now + 0.18 + idx * 0.44;
           const osc = ctx.createOscillator();
+          const osc2 = ctx.createOscillator();
           const flt = ctx.createBiquadFilter();
           const g = ctx.createGain();
           flt.type = 'lowpass';
-          flt.frequency.value = rec.category === 'alien' ? 1800 : 1100;
+          flt.frequency.value = rec.category === 'alien' ? 1850 : 1350;
           osc.type = waveType;
+          osc2.type = 'sine';
           osc.frequency.setValueAtTime(freq, st);
+          osc2.frequency.setValueAtTime(freq * 1.003, st);
           if (rec.category === 'alien') {
-            osc.frequency.exponentialRampToValueAtTime(freq * 0.85, st + 0.32);
+            osc.frequency.exponentialRampToValueAtTime(freq * 0.86, st + 0.38);
           }
           g.gain.setValueAtTime(0.001, st);
-          g.gain.linearRampToValueAtTime(0.14, st + 0.04);
-          g.gain.exponentialRampToValueAtTime(0.001, st + 0.36);
+          g.gain.linearRampToValueAtTime(0.16, st + 0.045);
+          g.gain.exponentialRampToValueAtTime(0.001, st + 0.56);
           osc.connect(flt);
+          osc2.connect(flt);
           flt.connect(g);
-          g.connect(ctx.destination);
+          g.connect(master);
           osc.start(st);
-          osc.stop(st + 0.38);
+          osc2.start(st);
+          osc.stop(st + 0.6);
+          osc2.stop(st + 0.6);
+          activeNodesRef.current.push(osc, osc2);
         });
-      }
-    } catch {
-      // ignore Web Audio failure
-    }
 
-    // Turkish SpeechSynthesis playback
-    try {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        const utter = new SpeechSynthesisUtterance(rec.voiceText);
-        utter.lang = 'tr-TR';
-        utter.rate = rec.category === 'alien' ? 0.84 : 0.94;
-        utter.pitch = rec.category === 'alien' ? 0.72 : rec.category === 'time' ? 0.86 : 1.02;
-        utter.volume = 0.9;
-        utter.onend = () => setIsPlaying(false);
-        utter.onerror = () => setIsPlaying(false);
-        window.speechSynthesis.speak(utter);
+        // Gentle cassette voice/telemetry cadence backup after 2.4s if speechSynthesis is unavailable
+        const speechWait = window.setTimeout(() => {
+          if (playSeqRef.current !== seq || speechSucceeded) return;
+          if (!audioCtxRef.current || audioCtxRef.current.state !== 'running') return;
+          const c = audioCtxRef.current;
+          const t0 = c.currentTime + 0.02;
+          const baseF = rec.category === 'alien' ? 165 : rec.category === 'time' ? 132 : 178;
+          for (let i = 0; i < 12; i++) {
+            const st = t0 + i * 0.24;
+            const vo = c.createOscillator();
+            const vf = c.createBiquadFilter();
+            const vg = c.createGain();
+            vo.type = 'triangle';
+            vo.frequency.setValueAtTime(baseF * (0.88 + ((i * 37) % 10) * 0.028), st);
+            vf.type = 'bandpass';
+            vf.frequency.value = 620 + ((i * 193) % 520);
+            vf.Q.value = 3.6;
+            vg.gain.setValueAtTime(0.001, st);
+            vg.gain.linearRampToValueAtTime(0.09, st + 0.03);
+            vg.gain.exponentialRampToValueAtTime(0.001, st + 0.17);
+            vo.connect(vf);
+            vf.connect(vg);
+            vg.connect(master);
+            vo.start(st);
+            vo.stop(st + 0.19);
+            activeNodesRef.current.push(vo);
+          }
+        }, 1250);
+        activeNodesRef.current.push({
+          stop: () => window.clearTimeout(speechWait),
+        });
+      } catch {
+        // ignore Web Audio failure
       }
-    } catch {
-      // ignore
-    }
+    };
+
+    void startWebAudio();
+
+    // 2. Turkish SpeechSynthesis playback (delayed 110ms after cancel() to prevent Chrome silent-cancel bug)
+    speechTimerRef.current = window.setTimeout(() => {
+      if (playSeqRef.current !== seq) return;
+      try {
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+          const voices = window.speechSynthesis.getVoices?.() ?? [];
+          const trVoice =
+            voices.find((v) => /^tr[-_]?TR/i.test(v.lang)) ??
+            voices.find((v) => /^tr/i.test(v.lang));
+          const utter = new SpeechSynthesisUtterance(rec.voiceText);
+          utter.lang = trVoice?.lang || 'tr-TR';
+          if (trVoice) utter.voice = trVoice;
+          utter.rate = rec.category === 'alien' ? 0.84 : 0.94;
+          utter.pitch = rec.category === 'alien' ? 0.72 : rec.category === 'time' ? 0.86 : 1.02;
+          utter.volume = 0.95;
+          utter.onstart = () => {
+            if (playSeqRef.current === seq) speechSucceeded = true;
+          };
+          utter.onend = () => {
+            if (playSeqRef.current === seq) setIsPlaying(false);
+          };
+          utter.onerror = () => {
+            // Keep Web Audio deck playing gracefully even if TTS engine is unavailable
+          };
+          utterRef.current = utter;
+          window.speechSynthesis.speak(utter);
+        }
+      } catch {
+        // ignore
+      }
+    }, 110);
 
     playTimerRef.current = window.setTimeout(() => {
-      setIsPlaying(false);
+      if (playSeqRef.current === seq) {
+        setIsPlaying(false);
+      }
     }, 9500);
   };
 
