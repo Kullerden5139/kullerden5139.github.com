@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { showRewarded } from '../ads/adService';
 import { PSYCH_DIAL_ANSWER, SYMBOLS } from '../game/floors';
 import type { SoundEffectKind } from '../game/audio';
 import type { ActivePuzzle } from '../game/types';
@@ -633,6 +634,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
   const [statusMsg, setStatusMsg] = useState('');
   const [hintText, setHintText] = useState('');
   const [solvedAnim, setSolvedAnim] = useState(false);
+  const [adBusy, setAdBusy] = useState(false);
 
   const triggerSuccess = useCallback(
     (msg = 'Mekanizma kilitlendi!') => {
@@ -2195,226 +2197,251 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
         </div>
 
         <div className="mt-4 flex flex-wrap justify-between gap-2 border-t border-[#3a2a19] pt-3">
-          <button
-            type="button"
-            onClick={() => {
-              onSound('click', 520);
-              let guide = 'Adım adım ilerleyerek mekanizmayı kendin tamamla!';
-              if (puzzle.kind === 'pipe_network') {
-                const startPorts = getPipePorts(pipeGrid[0]);
-                if (!startPorts[3]) {
-                  guide = 'Sol üst (1. satır, 1. sütun) borusuna tıklayıp sol girişe bağla.';
-                } else {
-                  const firstUnlit = pipeState.pressurized.findIndex((p) => !p);
-                  if (firstUnlit !== -1) {
-                    const r = Math.floor(firstUnlit / pipeSize) + 1;
-                    const c = (firstUnlit % pipeSize) + 1;
-                    guide = `Basınçlı yeşil hattın devamındaki ${r}. satır ${c}. sütun (veya komşu yanan) boruyu döndürerek akışı sağ alta ulaştır.`;
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                onSound('click', 520);
+                let guide = 'Adım adım ilerleyerek mekanizmayı kendin tamamla!';
+                if (puzzle.kind === 'pipe_network') {
+                  const startPorts = getPipePorts(pipeGrid[0]);
+                  if (!startPorts[3]) {
+                    guide = 'Sol üst (1. satır, 1. sütun) borusuna tıklayıp sol girişe bağla.';
                   } else {
-                    guide = `Sağ alt (${pipeSize}, ${pipeSize}) çıkış borusunu sağa bakacak şekilde çevir.`;
+                    const firstUnlit = pipeState.pressurized.findIndex((p) => !p);
+                    if (firstUnlit !== -1) {
+                      const r = Math.floor(firstUnlit / pipeSize) + 1;
+                      const c = (firstUnlit % pipeSize) + 1;
+                      guide = `Basınçlı yeşil hattın devamındaki ${r}. satır ${c}. sütun (veya komşu yanan) boruyu döndürerek akışı sağ alta ulaştır.`;
+                    } else {
+                      guide = `Sağ alt (${pipeSize}, ${pipeSize}) çıkış borusunu sağa bakacak şekilde çevir.`;
+                    }
                   }
-                }
-              } else if (puzzle.kind === 'psych_dial') {
-                const diffIdx = dialValues.findIndex((v, i) => v !== PSYCH_DIAL_ANSWER[i]);
-                guide =
-                  diffIdx >= 0
-                    ? `${diffIdx + 1}. çarkı "${SYMBOLS[PSYCH_DIAL_ANSWER[diffIdx]]}" simgesine getir, sonra "Çarkları Kilitle" butonuna bas.`
-                    : 'Tüm çarklar doğru simgede! Şimdi "Çarkları Kilitle" butonuna bas.';
-              } else if (puzzle.kind === 'coupled_gears') {
-                const badIdx = dialValues.findIndex((v) => v !== 3);
-                guide =
-                  badIdx >= 0
-                    ? `Henüz Elmas olmayan ${badIdx + 1}. çarka bas (hedef tüm çarkları "Elmas" yapmak). Çark ${badIdx + 1} şu an "${SYMBOLS[dialValues[badIdx]]}".`
-                    : 'Tüm çarklar Elmas konumunda!';
-              } else if (puzzle.kind === 'arrow_swap') {
-                const opt = solveOptimalArrowMove(arrowSlots, arrowCountEach);
-                setSuggestedArrow(opt);
-                if (opt !== null) {
-                  guide = `${opt + 1}. yuvadaki "${arrowSlots[opt] === 'R' ? '▶' : '◀'}" okuna tıkla (yeşil çerçeveyle parıldıyor!).`;
-                } else {
-                  guide = 'Mevcut dizilim kilitlendi! Lütfen "Baştan Başla" butonuna bas ve tekrar rehbere tıkla.';
-                }
-              } else if (puzzle.kind === 'sliding_bolt') {
-                type BoltStep = { idx: number; delta: number };
-                const q: Array<{ pos: number[]; first: BoltStep | null }> = [{ pos: [...boltPositions], first: null }];
-                const seen = new Set<string>([boltPositions.join(',')]);
-                let bestStep: BoltStep | null = null;
-                let visited = 0;
-                while (q.length > 0 && visited < 6000) {
-                  const cur = q.shift()!;
-                  visited++;
-                  if (cur.pos[0] === 4) {
-                    bestStep = cur.first;
-                    break;
+                } else if (puzzle.kind === 'psych_dial') {
+                  const diffIdx = dialValues.findIndex((v, i) => v !== PSYCH_DIAL_ANSWER[i]);
+                  guide =
+                    diffIdx >= 0
+                      ? `${diffIdx + 1}. çarkı "${SYMBOLS[PSYCH_DIAL_ANSWER[diffIdx]]}" simgesine getir, sonra "Çarkları Kilitle" butonuna bas.`
+                      : 'Tüm çarklar doğru simgede! Şimdi "Çarkları Kilitle" butonuna bas.';
+                } else if (puzzle.kind === 'coupled_gears') {
+                  const badIdx = dialValues.findIndex((v) => v !== 3);
+                  guide =
+                    badIdx >= 0
+                      ? `Henüz Elmas olmayan ${badIdx + 1}. çarka bas (hedef tüm çarkları "Elmas" yapmak). Çark ${badIdx + 1} şu an "${SYMBOLS[dialValues[badIdx]]}".`
+                      : 'Tüm çarklar Elmas konumunda!';
+                } else if (puzzle.kind === 'arrow_swap') {
+                  const opt = solveOptimalArrowMove(arrowSlots, arrowCountEach);
+                  setSuggestedArrow(opt);
+                  if (opt !== null) {
+                    guide = `${opt + 1}. yuvadaki "${arrowSlots[opt] === 'R' ? '▶' : '◀'}" okuna tıkla (yeşil çerçeveyle parıldıyor!).`;
+                  } else {
+                    guide = 'Mevcut dizilim kilitlendi! Lütfen "Baştan Başla" butonuna bas ve tekrar rehbere tıkla.';
                   }
-                  const g = buildBoltGrid(cur.pos);
-                  for (let i = 0; i < boltTemplate.length; i++) {
-                    const blk = boltTemplate[i];
-                    const curPos = cur.pos[i];
-                    for (const dirSign of [-1, 1] as const) {
-                      let np = curPos;
-                      while (true) {
-                        const test = np + dirSign;
-                        if (test < 0 || test + blk.len > 6) break;
-                        const checkR = blk.dir === 'h' ? blk.r : dirSign < 0 ? test : test + blk.len - 1;
-                        const checkC = blk.dir === 'h' ? (dirSign < 0 ? test : test + blk.len - 1) : blk.c;
-                        if (g[checkR][checkC] !== -1) break;
-                        np = test;
-                        const next = [...cur.pos];
-                        next[i] = np;
-                        const key = next.join(',');
-                        if (!seen.has(key)) {
-                          seen.add(key);
-                          q.push({
-                            pos: next,
-                            first: cur.first ?? { idx: i, delta: np - curPos },
-                          });
+                } else if (puzzle.kind === 'sliding_bolt') {
+                  type BoltStep = { idx: number; delta: number };
+                  const q: Array<{ pos: number[]; first: BoltStep | null }> = [{ pos: [...boltPositions], first: null }];
+                  const seen = new Set<string>([boltPositions.join(',')]);
+                  let bestStep: BoltStep | null = null;
+                  let visited = 0;
+                  while (q.length > 0 && visited < 6000) {
+                    const cur = q.shift()!;
+                    visited++;
+                    if (cur.pos[0] === 4) {
+                      bestStep = cur.first;
+                      break;
+                    }
+                    const g = buildBoltGrid(cur.pos);
+                    for (let i = 0; i < boltTemplate.length; i++) {
+                      const blk = boltTemplate[i];
+                      const curPos = cur.pos[i];
+                      for (const dirSign of [-1, 1] as const) {
+                        let np = curPos;
+                        while (true) {
+                          const test = np + dirSign;
+                          if (test < 0 || test + blk.len > 6) break;
+                          const checkR = blk.dir === 'h' ? blk.r : dirSign < 0 ? test : test + blk.len - 1;
+                          const checkC = blk.dir === 'h' ? (dirSign < 0 ? test : test + blk.len - 1) : blk.c;
+                          if (g[checkR][checkC] !== -1) break;
+                          np = test;
+                          const next = [...cur.pos];
+                          next[i] = np;
+                          const key = next.join(',');
+                          if (!seen.has(key)) {
+                            seen.add(key);
+                            q.push({
+                              pos: next,
+                              first: cur.first ?? { idx: i, delta: np - curPos },
+                            });
+                          }
                         }
                       }
                     }
                   }
-                }
-                if (bestStep) {
-                  setSelectedBolt(bestStep.idx);
-                  const blk = boltTemplate[bestStep.idx];
-                  const dist = Math.abs(bestStep.delta);
-                  const dirLabel =
-                    blk.dir === 'h'
-                      ? bestStep.delta > 0
-                        ? 'Sağa ▶'
-                        : '◀ Sola'
-                      : bestStep.delta > 0
-                      ? 'Aşağı ▼'
-                      : '▲ Yukarı';
-                  const pieceName = blk.target ? 'Kızıl sürgü (◆)' : `${bestStep.idx + 1}. blok (${blk.dir === 'h' ? '⇄' : '⇅'})`;
-                  guide = `${pieceName} senin için seçildi! Şimdi "${dirLabel}" yönüne ${dist} kare kaydır.`;
-                } else {
-                  const [r, c] = [2, boltPositions[0] + 2];
-                  const blocker = c < 6 ? boltGrid[r][c] : -1;
-                  guide =
-                    blocker > 0
-                      ? `Kızıl sürgü ◆ parçasının önünü ${blocker + 1}. blok kapatıyor! Önce ${r + 1}. satır ${c + 1}. sütundaki o bloğu seçip yukarı/aşağı çek.`
-                      : 'Önü açık! Kızıl sürgü ◆ parçasını seç ve "Sağa Kaydır ▶" ile çıkış okuna götür.';
-                }
-              } else if (puzzle.kind === 'circuit_slide') {
-                const dirs: Array<[number, number, string]> = [
-                  [-1, 0, 'Yukarı ▲'],
-                  [1, 0, 'Aşağı ▼'],
-                  [0, -1, 'Sol ◀'],
-                  [0, 1, 'Sağ ▶'],
-                ];
-                let bestLabel = 'Yukarı ▲';
-                let bestGain = -1;
-                for (const [dr, dc, lbl] of dirs) {
-                  let cr = sparkPos[0];
-                  let cc = sparkPos[1];
-                  let gain = 0;
-                  while (true) {
-                    const nr = cr + dr;
-                    const nc = cc + dc;
-                    const idx = nr * circuitSpec.cols + nc;
-                    if (nr < 0 || nr >= circuitSpec.rows || nc < 0 || nc >= circuitSpec.cols) break;
-                    if (circuitWallSet.has(idx)) break;
-                    cr = nr;
-                    cc = nc;
-                    if (!litCells.has(idx)) gain++;
+                  if (bestStep) {
+                    setSelectedBolt(bestStep.idx);
+                    const blk = boltTemplate[bestStep.idx];
+                    const dist = Math.abs(bestStep.delta);
+                    const dirLabel =
+                      blk.dir === 'h'
+                        ? bestStep.delta > 0
+                          ? 'Sağa ▶'
+                          : '◀ Sola'
+                        : bestStep.delta > 0
+                        ? 'Aşağı ▼'
+                        : '▲ Yukarı';
+                    const pieceName = blk.target ? 'Kızıl sürgü (◆)' : `${bestStep.idx + 1}. blok (${blk.dir === 'h' ? '⇄' : '⇅'})`;
+                    guide = `${pieceName} senin için seçildi! Şimdi "${dirLabel}" yönüne ${dist} kare kaydır.`;
+                  } else {
+                    const [r, c] = [2, boltPositions[0] + 2];
+                    const blocker = c < 6 ? boltGrid[r][c] : -1;
+                    guide =
+                      blocker > 0
+                        ? `Kızıl sürgü ◆ parçasının önünü ${blocker + 1}. blok kapatıyor! Önce ${r + 1}. satır ${c + 1}. sütundaki o bloğu seçip yukarı/aşağı çek.`
+                        : 'Önü açık! Kızıl sürgü ◆ parçasını seç ve "Sağa Kaydır ▶" ile çıkış okuna götür.';
                   }
-                  if (gain > bestGain) {
-                    bestGain = gain;
-                    bestLabel = lbl;
-                  }
-                }
-                guide =
-                  bestGain > 0
-                    ? `Şu an "${bestLabel}" yönüne kaydırırsan ${bestGain} yeni devre karesi aydınlanacak!`
-                    : 'Etrafın aydınlatılmış karelerle sarılıysa "Geri Al" ile önceki kavşaktan farklı yöne kaydır.';
-              } else if (puzzle.kind === 'boiler_tanks') {
-                const [c1, c2, c3] = tankSpec.caps;
-                guide = `Büyük kazan (${c1}L) doluysa önce Kazan 2 (${c2}L)’ye dök, sonra Kazan 2’den Kazan 3 (${c3}L)’e aktar ve Kazan 3’ü tekrar Kazan 1’e boşalt! Hedef: ${tankSpec.target[0]}L & ${tankSpec.target[1]}L.`;
-              } else if (puzzle.kind === 'ring_align') {
-                if (rings.every((v) => v === 0)) {
-                  guide = 'Tüm halkalar hizalandı!';
-                } else {
-                  const step = ringCount === 4 ? 2 : 1;
-                  const enc = (a: number[]) => a.join(',');
-                  const q: Array<[number[], number]> = [[rings, -1]];
-                  const seen = new Set<string>([enc(rings)]);
-                  let bestRing = -1;
-                  while (q.length > 0) {
-                    const [cur, first] = q.shift()!;
-                    if (cur.every((v) => v === 0)) {
-                      bestRing = first;
-                      break;
+                } else if (puzzle.kind === 'circuit_slide') {
+                  const dirs: Array<[number, number, string]> = [
+                    [-1, 0, 'Yukarı ▲'],
+                    [1, 0, 'Aşağı ▼'],
+                    [0, -1, 'Sol ◀'],
+                    [0, 1, 'Sağ ▶'],
+                  ];
+                  let bestLabel = 'Yukarı ▲';
+                  let bestGain = -1;
+                  for (const [dr, dc, lbl] of dirs) {
+                    let cr = sparkPos[0];
+                    let cc = sparkPos[1];
+                    let gain = 0;
+                    while (true) {
+                      const nr = cr + dr;
+                      const nc = cc + dc;
+                      const idx = nr * circuitSpec.cols + nc;
+                      if (nr < 0 || nr >= circuitSpec.rows || nc < 0 || nc >= circuitSpec.cols) break;
+                      if (circuitWallSet.has(idx)) break;
+                      cr = nr;
+                      cc = nc;
+                      if (!litCells.has(idx)) gain++;
                     }
-                    for (let i = 0; i < ringCount; i++) {
-                      const nxt = [...cur];
-                      nxt[i] = (nxt[i] + step) % 8;
-                      nxt[(i + 1) % ringCount] = (nxt[(i + 1) % ringCount] + step) % 8;
-                      const key = enc(nxt);
-                      if (!seen.has(key)) {
-                        seen.add(key);
-                        q.push([nxt, first === -1 ? i : first]);
+                    if (gain > bestGain) {
+                      bestGain = gain;
+                      bestLabel = lbl;
+                    }
+                  }
+                  guide =
+                    bestGain > 0
+                      ? `Şu an "${bestLabel}" yönüne kaydırırsan ${bestGain} yeni devre karesi aydınlanacak!`
+                      : 'Etrafın aydınlatılmış karelerle sarılıysa "Geri Al" ile önceki kavşaktan farklı yöne kaydır.';
+                } else if (puzzle.kind === 'boiler_tanks') {
+                  const [c1, c2, c3] = tankSpec.caps;
+                  guide = `Büyük kazan (${c1}L) doluysa önce Kazan 2 (${c2}L)’ye dök, sonra Kazan 2’den Kazan 3 (${c3}L)’e aktar ve Kazan 3’ü tekrar Kazan 1’e boşalt! Hedef: ${tankSpec.target[0]}L & ${tankSpec.target[1]}L.`;
+                } else if (puzzle.kind === 'ring_align') {
+                  if (rings.every((v) => v === 0)) {
+                    guide = 'Tüm halkalar hizalandı!';
+                  } else {
+                    const step = ringCount === 4 ? 2 : 1;
+                    const enc = (a: number[]) => a.join(',');
+                    const q: Array<[number[], number]> = [[rings, -1]];
+                    const seen = new Set<string>([enc(rings)]);
+                    let bestRing = -1;
+                    while (q.length > 0) {
+                      const [cur, first] = q.shift()!;
+                      if (cur.every((v) => v === 0)) {
+                        bestRing = first;
+                        break;
+                      }
+                      for (let i = 0; i < ringCount; i++) {
+                        const nxt = [...cur];
+                        nxt[i] = (nxt[i] + step) % 8;
+                        nxt[(i + 1) % ringCount] = (nxt[(i + 1) % ringCount] + step) % 8;
+                        const key = enc(nxt);
+                        if (!seen.has(key)) {
+                          seen.add(key);
+                          q.push([nxt, first === -1 ? i : first]);
+                        }
+                      }
+                    }
+                    guide =
+                      bestRing >= 0
+                        ? `Halka ${bestRing + 1} düğmesine 1 kez bas (seni en kısa yoldan 0° hedefine götürür!).`
+                        : 'Sıfırla butonuna basıp halkaları yeniden hizalayabilirsin.';
+                  }
+                } else if (puzzle.kind === 'laser_mirrors') {
+                  const nextCp = laserBoard.checkpoints.find(([cr, cc]) => !laserTrace.hitCheckpoints.has(`${cr},${cc}`));
+                  guide = nextCp
+                    ? `Işın şu an (${nextCp[0] + 1}. satır, ${nextCp[1] + 1}. sütun) ◈ sensörüne ulaşmıyor. Işının geçtiği bir köşeye "/" veya "\\" prizması yerleştirip yönünü çevir.`
+                    : 'Tüm sensörler aydınlandı!';
+                } else if (puzzle.kind === 'toggle_matrix') {
+                  let darkR = -1;
+                  let darkC = -1;
+                  for (let rr = 0; rr < matrixSize && darkR === -1; rr++) {
+                    for (let cc = 0; cc < matrixSize; cc++) {
+                      if (!matrixGrid[rr][cc]) {
+                        darkR = rr;
+                        darkC = cc;
+                        break;
                       }
                     }
                   }
                   guide =
-                    bestRing >= 0
-                      ? `Halka ${bestRing + 1} düğmesine 1 kez bas (seni en kısa yoldan 0° hedefine götürür!).`
-                      : 'Sıfırla butonuna basıp halkaları yeniden hizalayabilirsin.';
+                    darkR >= 0
+                      ? `${darkR + 1}. satır ${darkC + 1}. sütun karanlık (O). Onu ve komşularını yakmak için (${darkR + 1}, ${darkC + 1}) hücresine veya hemen komşusuna bas.`
+                      : 'Tüm şalterler aktif!';
+                } else if (puzzle.kind === 'balance_scale') {
+                  guide =
+                    variant === 0
+                      ? 'Sağ Kefeye 2 kg + 7 kg + 18 kg ağırlıklarını yerleştir (Toplam 27 kg olur ve Sol Kefe 27 kg ile dengelenir)!'
+                      : 'Sağ Kefeye 25 kg + 17 kg + 12 kg (54 kg), Sol Kefeye de 8 kg + 3 kg (43+11 = 54 kg) yerleştir!';
+                } else if (puzzle.kind === 'lab_synthesis') {
+                  const p0 = (LAB_SYNTHESIS_TARGETS[0] - labLevels[0] + 5) % 5;
+                  const l1 = (labLevels[1] + p0) % 5;
+                  const p1 = (LAB_SYNTHESIS_TARGETS[1] - l1 + 5) % 5;
+                  const l2 = (labLevels[2] + p1) % 5;
+                  const p2 = (LAB_SYNTHESIS_TARGETS[2] - l2 + 5) % 5;
+                  const l3 = (labLevels[3] + p2) % 5;
+                  const p3 = (LAB_SYNTHESIS_TARGETS[3] - l3 + 5) % 5;
+                  const steps = [p0, p1, p2, p3];
+                  const nextIdx = steps.findIndex((s) => s > 0);
+                  guide =
+                    nextIdx >= 0
+                      ? `Soldan sağa ilerle: Önce Valf #${nextIdx + 1} butonuna ${steps[nextIdx]} kez bas (${LAB_TUBES[nextIdx].name} tüpünü ${LAB_SYNTHESIS_TARGETS[nextIdx]} hedefine sabitler).`
+                      : 'Tüm tüpler hedefte!';
+                } else if (puzzle.expectedCode) {
+                  const nextPos = digits.length;
+                  guide =
+                    nextPos < puzzle.expectedCode.length
+                      ? `Sıradaki ${nextPos + 1}. rakam için "${puzzle.expectedCode[nextPos]}" tuşuna bas (Toplam şifre uzunluğu: ${puzzle.expectedCode.length}).`
+                      : 'Tüm rakamlar girildi — OK tuşuna bas.';
                 }
-              } else if (puzzle.kind === 'laser_mirrors') {
-                const nextCp = laserBoard.checkpoints.find(([cr, cc]) => !laserTrace.hitCheckpoints.has(`${cr},${cc}`));
-                guide = nextCp
-                  ? `Işın şu an (${nextCp[0] + 1}. satır, ${nextCp[1] + 1}. sütun) ◈ sensörüne ulaşmıyor. Işının geçtiği bir köşeye "/" veya "\\" prizması yerleştirip yönünü çevir.`
-                  : 'Tüm sensörler aydınlandı!';
-              } else if (puzzle.kind === 'toggle_matrix') {
-                let darkR = -1;
-                let darkC = -1;
-                for (let rr = 0; rr < matrixSize && darkR === -1; rr++) {
-                  for (let cc = 0; cc < matrixSize; cc++) {
-                    if (!matrixGrid[rr][cc]) {
-                      darkR = rr;
-                      darkC = cc;
-                      break;
-                    }
+                setHintText(guide);
+              }}
+              className="rounded-lg border border-[#2dd4bf]/60 bg-[#0d2e23] px-3.5 py-2 text-xs font-semibold text-[#a7f3d0] hover:bg-[#114235] sm:text-sm"
+            >
+              🤖 Rehber Yardımı
+            </button>
+            <button
+              type="button"
+              disabled={adBusy || solvedAnim}
+              onClick={async () => {
+                if (adBusy || solvedAnim) return;
+                onSound('click', 480);
+                setAdBusy(true);
+                setStatusMsg('Ödüllü reklam hazırlanıyor...');
+                try {
+                  const res = await showRewarded('puzzle_skip');
+                  if (res.rewarded) {
+                    triggerSuccess('Acil geçiş protokolü ile kilit açıldı!');
+                  } else {
+                    setStatusMsg(res.message || 'Reklam tamamlanmadı.');
                   }
+                } finally {
+                  setAdBusy(false);
                 }
-                guide =
-                  darkR >= 0
-                    ? `${darkR + 1}. satır ${darkC + 1}. sütun karanlık (O). Onu ve komşularını yakmak için (${darkR + 1}, ${darkC + 1}) hücresine veya hemen komşusuna bas.`
-                    : 'Tüm şalterler aktif!';
-              } else if (puzzle.kind === 'balance_scale') {
-                guide =
-                  variant === 0
-                    ? 'Sağ Kefeye 2 kg + 7 kg + 18 kg ağırlıklarını yerleştir (Toplam 27 kg olur ve Sol Kefe 27 kg ile dengelenir)!'
-                    : 'Sağ Kefeye 25 kg + 17 kg + 12 kg (54 kg), Sol Kefeye de 8 kg + 3 kg (43+11 = 54 kg) yerleştir!';
-              } else if (puzzle.kind === 'lab_synthesis') {
-                const p0 = (LAB_SYNTHESIS_TARGETS[0] - labLevels[0] + 5) % 5;
-                const l1 = (labLevels[1] + p0) % 5;
-                const p1 = (LAB_SYNTHESIS_TARGETS[1] - l1 + 5) % 5;
-                const l2 = (labLevels[2] + p1) % 5;
-                const p2 = (LAB_SYNTHESIS_TARGETS[2] - l2 + 5) % 5;
-                const l3 = (labLevels[3] + p2) % 5;
-                const p3 = (LAB_SYNTHESIS_TARGETS[3] - l3 + 5) % 5;
-                const steps = [p0, p1, p2, p3];
-                const nextIdx = steps.findIndex((s) => s > 0);
-                guide =
-                  nextIdx >= 0
-                    ? `Soldan sağa ilerle: Önce Valf #${nextIdx + 1} butonuna ${steps[nextIdx]} kez bas (${LAB_TUBES[nextIdx].name} tüpünü ${LAB_SYNTHESIS_TARGETS[nextIdx]} hedefine sabitler).`
-                    : 'Tüm tüpler hedefte!';
-              } else if (puzzle.expectedCode) {
-                const nextPos = digits.length;
-                guide =
-                  nextPos < puzzle.expectedCode.length
-                    ? `Sıradaki ${nextPos + 1}. rakam için "${puzzle.expectedCode[nextPos]}" tuşuna bas (Toplam şifre uzunluğu: ${puzzle.expectedCode.length}).`
-                    : 'Tüm rakamlar girildi — OK tuşuna bas.';
-              }
-              setHintText(guide);
-            }}
-            className="rounded-lg border border-[#2dd4bf]/60 bg-[#0d2e23] px-4 py-2 text-sm font-semibold text-[#a7f3d0] hover:bg-[#114235]"
-          >
-            🤖 Rehber Yardımı (Ne Yapmalıyım?)
-          </button>
+              }}
+              className="rounded-lg border border-[#f59e0b]/60 bg-[#2b1d09] px-3.5 py-2 text-xs font-semibold text-[#fde68a] hover:bg-[#3b280d] disabled:opacity-50 sm:text-sm"
+            >
+              {adBusy ? 'Reklam Yükleniyor...' : '📺 Reklam İzle · Kilidi Geç'}
+            </button>
+          </div>
           <button
             type="button"
             onClick={onClose}

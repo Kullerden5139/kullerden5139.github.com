@@ -4,4 +4,6 @@
     <string name="title_activity_main">Kullerden</string>
     <string name="package_name">com.kullerden.oyun</string>
     <string name="custom_url_scheme">com.kullerden.oyun</string>
+    <!-- AdMob App ID -->
+    <string name="admob_app_id">ca-app-pub-4449700232321088~8919231526</string>
 </resources>

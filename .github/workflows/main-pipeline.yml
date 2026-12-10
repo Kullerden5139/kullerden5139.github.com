@@ -75,6 +75,13 @@ jobs:
         run: npm install --legacy-peer-deps
 
       - name: Build Web Application
+        env:
+          VITE_ADMOB_BANNER_ID: ca-app-pub-4449700232321088/1432844534
+          VITE_ADMOB_INTERSTITIAL_ID: ca-app-pub-4449700232321088/4024504204
+          VITE_ADMOB_REWARDED_ID: ca-app-pub-4449700232321088/6648291402
+          VITE_ADMOB_TESTING: "true"
+          VITE_ADMOB_TEST_MODE: "true"
+          VITE_AD_INTERSTITIAL_COOLDOWN_SEC: "70"
         run: npm run build
 
       - name: Initialize & Sync Capacitor Android

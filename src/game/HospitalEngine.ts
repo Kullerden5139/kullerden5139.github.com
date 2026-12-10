@@ -6362,6 +6362,14 @@ export class HospitalEngine {
     this.emitSnapshot();
   }
 
+  grantAdBatteryBoost(): void {
+    this.flashlightBattery = 100;
+    this.audio.playKeyPickup();
+    this.say('Acil Jeneratör', 'El feneri pili %100 dolduruldu!');
+    this.saveGame(true);
+    this.emitSnapshot();
+  }
+
   private openPuzzle(puzzle: ActivePuzzle): void {
     this.activePuzzle = puzzle;
     this.exitLock();

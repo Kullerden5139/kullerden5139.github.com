@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CassetteTape } from 'lucide-react';
+import { showInterstitial, showRewarded } from '../ads/adService';
 import { FamilyCassettesModal, LORE_RECORDS, type LoreRecord } from './FamilyCassettesModal';
 import { HorrorAudioEngine } from '../game/audio';
 
@@ -62,6 +63,23 @@ export const KullerdenOverlay: React.FC<KullerdenOverlayProps> = () => {
         }
         if (d.unlockedRecord) {
           setNewBadge(true);
+        }
+      } else if (d.type === 'k3d-ad-request' && typeof d.reqId === 'string') {
+        const reqId = d.reqId;
+        const adKind = d.adKind === 'rewarded' ? 'rewarded' : 'interstitial';
+        const reason = typeof d.reason === 'string' ? d.reason : 'kullerden_3d';
+        const reply = (payload: Record<string, unknown>) => {
+          iframeRef.current?.contentWindow?.postMessage(
+            { type: 'k3d-ad-result', reqId, adKind, ...payload },
+            '*'
+          );
+        };
+        if (adKind === 'rewarded') {
+          void showRewarded(reason).then((res) =>
+            reply({ rewarded: res.rewarded, message: res.message })
+          );
+        } else {
+          void showInterstitial(reason).then((shown) => reply({ shown }));
         }
       }
     };

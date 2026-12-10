@@ -21,6 +21,14 @@ import {
 } from 'lucide-react';
 import kullerdenLogo from './assets/images/kullerden_phoenix_logo_1796582588622.jpg';
 import soaringPhoenix from './assets/images/kullerden_soaring_phoenix_1796583511238.jpg';
+import {
+  disposeAds,
+  hideMenuBanner,
+  initAds,
+  showInterstitial,
+  showMenuBanner,
+  showRewarded,
+} from './ads/adService';
 import { ComaCutsceneOverlay } from './components/ComaCutsceneOverlay';
 import { ConfrontationModal } from './components/ConfrontationModal';
 import { ElevatorModal } from './components/ElevatorModal';
@@ -41,6 +49,7 @@ export default function App() {
   const [showIntroTrailer, setShowIntroTrailer] = useState(true);
 
   useEffect(() => {
+    void initAds();
     const el = mountRef.current;
     if (!el) return;
     const engine = new HospitalEngine(el, (nextSnap) => {
@@ -50,8 +59,45 @@ export default function App() {
     return () => {
       engine.dispose();
       engineRef.current = null;
+      disposeAds();
     };
   }, []);
+
+  // Show bottom banner strictly on Start or Game Over screens (never during active play or trailer)
+  const shouldShowMenuBanner = Boolean(snap && (!snap.started || snap.over) && !showIntroTrailer);
+  useEffect(() => {
+    if (shouldShowMenuBanner) {
+      void showMenuBanner();
+    } else {
+      void hideMenuBanner();
+    }
+  }, [shouldShowMenuBanner]);
+
+  const handleEnterKullerden = () => {
+    void showInterstitial('enter_kullerden').finally(() => {
+      engineRef.current?.enterKullerden();
+    });
+  };
+
+  const handleReturnFromKullerden = (target: 'hospital' | 'basement') => {
+    void showInterstitial('return_from_kullerden').finally(() => {
+      engineRef.current?.returnFromKullerden(target);
+    });
+  };
+
+  const handleRestartAfterEnding = () => {
+    void showInterstitial('game_over_restart').finally(() => {
+      engineRef.current?.restart();
+    });
+  };
+
+  const handleWatchBatteryAd = async () => {
+    const res = await showRewarded('battery_recharge');
+    if (res.rewarded) {
+      engineRef.current?.grantAdBatteryBoost();
+    }
+    return res;
+  };
 
   const handleManualSave = () => {
     const ok = engineRef.current?.saveGame(false);
@@ -181,7 +227,7 @@ export default function App() {
               <div className="pointer-events-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
                 {snap.worldsMerged && (
                   <button
-                    onClick={() => engineRef.current?.enterKullerden()}
+                    onClick={handleEnterKullerden}
                     title="Küllerden 3D Dış Dünyasına Geç"
                     className="flex h-9 items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-[#f0a830]/75 bg-[#241908]/90 px-2.5 text-xs font-semibold text-[#ffe4ad] transition-colors hover:border-[#ffd9a0] hover:bg-[#33230b] sm:px-3"
                   >
@@ -544,7 +590,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setShowIntroTrailer(true)}
-              className="mt-3.5 inline-flex items-center gap-1.5 rounded-lg border border-[#334155]/80 bg-[#0a1214]/80 px-3.5 py-1.5 text-xs font-medium text-[#cbd5e1] transition-colors hover:border-[#f97316]/70 hover:text-white"
+              className="mt-3.5 mb-12 inline-flex items-center gap-1.5 rounded-lg border border-[#334155]/80 bg-[#0a1214]/80 px-3.5 py-1.5 text-xs font-medium text-[#cbd5e1] transition-colors hover:border-[#f97316]/70 hover:text-white"
             >
               <Play className="h-3.5 w-3.5 text-[#fb923c]" />
               <span>Fragmanı Tekrar İzle</span>
@@ -571,7 +617,7 @@ export default function App() {
           keys={snap.keys}
           onSelectFloor={(f) => engineRef.current?.selectElevatorFloor(f)}
           onSelectBasement={() => engineRef.current?.selectBasementElevator()}
-          onSelectKullerden={() => engineRef.current?.enterKullerden()}
+          onSelectKullerden={handleEnterKullerden}
           onClose={() => engineRef.current?.closeElevator()}
         />
       )}
@@ -580,6 +626,7 @@ export default function App() {
         <JournalModal
           hospitalTimeStr={snap.hospitalTimeStr}
           dayPhaseLabel={snap.dayPhaseLabel}
+          flashlightBattery={snap.flashlightBattery}
           keys={snap.keys}
           pdaFound={snap.pdaFound}
           papers5139={snap.papers5139}
@@ -596,6 +643,7 @@ export default function App() {
           onAdvanceHours={(h) => engineRef.current?.advanceTimeHours(h)}
           onOpenPaper={(id) => engineRef.current?.openPaper(id)}
           onSaveGame={handleManualSave}
+          onWatchAdRecharge={handleWatchBatteryAd}
           onClose={() => engineRef.current?.toggleJournal()}
         />
       )}
@@ -632,8 +680,8 @@ export default function App() {
 
       {snap?.inKullerden && !snap.over && (
         <KullerdenOverlay
-          onReturnToHospital={() => engineRef.current?.returnFromKullerden('hospital')}
-          onReturnToBasement={() => engineRef.current?.returnFromKullerden('basement')}
+          onReturnToHospital={() => handleReturnFromKullerden('hospital')}
+          onReturnToBasement={() => handleReturnFromKullerden('basement')}
         />
       )}
 
@@ -659,7 +707,7 @@ export default function App() {
               <span>Süre: {formatTime(snap.elapsedSeconds)}</span>
             </div>
             <button
-              onClick={() => engineRef.current?.restart()}
+              onClick={handleRestartAfterEnding}
               className="mt-7 rounded-lg border border-[#4fd1c5] bg-[#11423e] px-7 py-2.5 text-sm font-semibold text-white hover:bg-[#175953]"
             >
               Tekrar Oyna

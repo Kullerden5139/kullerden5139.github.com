@@ -67,7 +67,7 @@ button:active:not(:disabled){background:var(--ember);color:#111}button:focus-vis
 <div id="fr" class="pn pop"><h3>Fırın <small>· külçe, çelik, cam, pişirme</small><button class="xb" data-close>✕</button></h3><div id="frl"></div></div>
 <div id="dl" class="pn pop"><h3 id="dn"></h3><p id="dt" style="font-family:Newsreader,Georgia,serif;margin:0 0 8px"></p><div id="db"></div></div><div id="lb"></div>
 <button id="pb" class="pn" style="position:fixed;right:10px;bottom:calc(200px + env(safe-area-inset-bottom,0px));width:44px;min-height:44px;z-index:6">☰</button>
-<div id="pm" class="pn pop"><h3>Menü</h3><div id="pmInfo" style="font-size:13px;margin:6px 0 10px;color:var(--mut)"></div><button id="pmResume">Devam et</button><button id="pmSave">💾 Kaydet</button><button id="pmWear">🎽 Giyim</button><button id="pmRestart">Yeniden başla</button></div>
+<div id="pm" class="pn pop"><h3>Menü</h3><div id="pmInfo" style="font-size:13px;margin:6px 0 10px;color:var(--mut)"></div><button id="pmResume">Devam et</button><button id="pmSave">💾 Kaydet</button><button id="pmAdPack" style="border-color:#d97706;color:#fde68a">📺 Reklam İzle · Yardım Paketi</button><button id="pmWear">🎽 Giyim</button><button id="pmRestart">Yeniden başla</button></div>
 <div id="err" class="pn pop" style="border:1px solid #d9634a"><h3>Bir sorun oluştu</h3><p id="errt" style="font-size:13px;color:var(--mut);word-break:break-word"></p><button id="errRestart">Yeniden başla</button></div>
 <div id="fade"></div><div id="flash"></div><div id="hurt"></div>
 <div id="ov"><div><h1 id="oh">Küllerden</h1><p id="ot">Dünya 120 gün sonra patlayacak. Sen 18 yaşındasın ve bu dünyada tek başınasın.<br>Yıkık, yosunlu büyük yapıların içine gir, eşya ara. Malzemelerle ya gökyüzüne kaçacak bir roket, ya da patlamaya dayanacak çelik bir sığınak yapacaksın.</p><div id="chr" style="margin:12px 0;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><input id="pnm" maxlength="14" placeholder="Adın" style="padding:10px;border-radius:8px;border:1px solid #888;background:#1a1a1a;color:#fff;font-size:16px;width:150px"><select id="psx" style="padding:10px;border-radius:8px;border:1px solid #888;background:#1a1a1a;color:#fff;font-size:16px"><option value="e">Erkek</option><option value="k">Kadın</option></select><select id="pdf" style="padding:10px;border-radius:8px;border:1px solid #888;background:#1a1a1a;color:#fff;font-size:16px"><option value="k">Kolay</option><option value="n" selected>Normal</option><option value="z">Zor</option></select></div><button id="ob">Başla</button></div></div>
@@ -103,6 +103,50 @@ button:active:not(:disabled){background:var(--ember);color:#111}button:focus-vis
       }catch(e){}
     });
     if(muted&&typeof speechSynthesis!=="undefined"){try{speechSynthesis.cancel();}catch(e){}}
+  };
+  const __adWaiters={};
+  let __adSeq=0;
+  window.addEventListener("message",ev=>{
+    const d=ev.data;
+    if(!d||typeof d!=="object"||d.type!=="k3d-ad-result")return;
+    const fn=__adWaiters[d.reqId];
+    if(fn){delete __adWaiters[d.reqId];fn(d);}
+  });
+  window.__k3dRequestAd=function(adKind,reason){
+    return new Promise(resolve=>{
+      if(!window.parent||window.parent===window){
+        resolve({rewarded:false,shown:false,message:"Reklam yalnızca ana uygulama içinden kullanılabilir."});
+        return;
+      }
+      const reqId="k3d_ad_"+(++__adSeq)+"_"+Date.now();
+      const setPausedAudio=pause=>{
+        (window.__K3D_CTXS||[]).forEach(ctx=>{
+          try{
+            if(pause&&ctx.state==="running")ctx.suspend();
+            else if(!pause&&!window.__K3D_MUTED&&ctx.state==="suspended")ctx.resume();
+          }catch(e){}
+        });
+      };
+      setPausedAudio(true);
+      const timer=setTimeout(()=>{
+        delete __adWaiters[reqId];
+        setPausedAudio(false);
+        resolve({rewarded:false,shown:false,message:"Reklam isteği zaman aşımına uğradı."});
+      },92000);
+      __adWaiters[reqId]=res=>{
+        clearTimeout(timer);
+        setPausedAudio(false);
+        resolve(res);
+      };
+      try{
+        window.parent.postMessage({type:"k3d-ad-request",reqId,adKind,reason},"*");
+      }catch(e){
+        clearTimeout(timer);
+        delete __adWaiters[reqId];
+        setPausedAudio(false);
+        resolve({rewarded:false,shown:false,message:"Reklam köprüsü kurulamadı."});
+      }
+    });
   };
 })();
 </script>
@@ -993,6 +1037,31 @@ requestAnimationFrame(tick);
 </script>
 <script>
 $("pmSave").addEventListener("click",()=>{save();const b=$("pmSave");b.textContent="✔ Kaydedildi";setTimeout(()=>b.textContent="💾 Kaydet",1500);msg("Oyun kaydedildi.")});
+$("pmAdPack").addEventListener("click",async()=>{
+  const b=$("pmAdPack");
+  if(b.disabled)return;
+  b.disabled=true;
+  const prevTxt=b.textContent;
+  b.textContent="Reklam yükleniyor...";
+  try{
+    const res=await (window.__k3dRequestAd?window.__k3dRequestAd("rewarded","k3d_aid_pack"):Promise.resolve({rewarded:false,message:"Reklam servisi hazır değil."}));
+    if(res&&res.rewarded){
+      A("et",2);
+      A("ilac",1);
+      if(G.tools&&G.tools.matara)G.mat=10;
+      else G.water=clamp((G.water||0)+40,0,100);
+      G.hp=Math.min(100,(G.hp||0)+25);
+      save();
+      paused=false;pm.style.display="none";$("bk").style.display="none";
+      msg("📺 Yardım Paketi alındı: +2 Pişmiş Et, +1 İlaç, +Su & +25 Can!");
+    }else{
+      msg((res&&res.message)||"Ödüllü reklam tamamlanmadı.");
+    }
+  }finally{
+    b.disabled=false;
+    b.textContent=prevTxt;
+  }
+});
 $("pb").addEventListener("click",()=>{if(started&&window.PSX&&PSX.on){paused=!paused;pm.style.display=paused?"block":"none";$("bk").style.display=paused?"block":"none"}});
 </script>
 <script>
@@ -6473,6 +6542,7 @@ st.textContent=`
 #dthS.tdq .dbx,#dthS.tdq .dl,#dthS.tdq h1,#dthS.tdq p{display:none}
 #dthS button{font-family:inherit;cursor:pointer;touch-action:manipulation}
 #dthBtn{padding:12px 30px;font-size:18px;font-weight:700;border-radius:12px;border:0;background:var(--ember,#e08a3a);color:#111}
+#dthAdRev{padding:10px 22px;font-size:15px;font-weight:700;border-radius:11px;border:1px solid #f59e0b;background:#261a08;color:#fde68a}
 #dthNew{padding:7px 14px;font-size:13px;border-radius:9px;border:1px solid #555;background:transparent;color:#999}
 #brnS .bb{background:#000;animation:bbA 3.4s ease-in-out forwards}
 #brnS .bl{background:radial-gradient(circle at 50% 55%,rgba(255,236,180,.95) 0%,rgba(255,200,110,.55) 25%,rgba(255,170,80,0) 60%);opacity:0;transform:scale(.2);animation:blA 3.6s ease-out forwards}
@@ -6491,7 +6561,7 @@ st.textContent=`
 document.head.appendChild(st);
 
 const ds=document.createElement("div");ds.id="dthS";
-ds.innerHTML='<div class="dv"></div><div class="db"></div><div class="dc"><div class="dl" id="dthL"></div><h1>Başarısız Dünya</h1><p id="dthX"></p><div class="dbx"><button id="dthBtn">Yeniden doğ</button><button id="dthNew">Sıfırdan başla</button></div></div>';
+ds.innerHTML='<div class="dv"></div><div class="db"></div><div class="dc"><div class="dl" id="dthL"></div><h1>Başarısız Dünya</h1><p id="dthX"></p><div class="dbx"><button id="dthBtn">Yeniden doğ</button><button id="dthAdRev">📺 Reklam İzle · Tam Güçle Doğ</button><button id="dthNew">Sıfırdan başla</button></div></div>';
 document.body.appendChild(ds);
 const bs=document.createElement("div");bs.id="brnS";
 bs.innerHTML='<div class="bb"></div><div class="bl"></div><div class="bt"><h1>Doğdun</h1><p id="brnX"></p></div>';
@@ -6528,6 +6598,30 @@ $("dthBtn").addEventListener("click",()=>{
   try{const f=$("ob").onclick;if(f)f.call($("ob"))}catch(e){console.error(e)}
   birth(true);
 });
+$("dthAdRev").addEventListener("click",async()=>{
+  const ab=$("dthAdRev");
+  if(ab.disabled)return;
+  ab.disabled=true;
+  const origTxt="📺 Reklam İzle · Tam Güçle Doğ";
+  ab.textContent="Reklam yükleniyor...";
+  try{
+    const res=await (window.__k3dRequestAd?window.__k3dRequestAd("rewarded","k3d_death_revive"):Promise.resolve({rewarded:false,message:"Reklam servisi hazır değil."}));
+    if(res&&res.rewarded){
+      window.__k3dSkipInterstitialOnBirth=true;
+      ds.style.display="none";dthShown=false;dyOn=false;setFlag(false);try{pitch=p0;dist=d0;pl.rotation.x=-1.4}catch(e){}
+      try{const f=$("ob").onclick;if(f)f.call($("ob"))}catch(e){console.error(e)}
+      G.hp=100;G.food=100;G.water=100;G.warm=100;save();
+      birth(true,{h:"Tam Güçle Doğdun",p:"Tüm eşyaların korundu; can, yemek, su ve ısınma %100 dolu!"});
+      setTimeout(()=>{window.__k3dSkipInterstitialOnBirth=false;},600);
+    }else{
+      ab.textContent=(res&&res.message)||"Reklam tamamlanmadı";
+      setTimeout(()=>{ab.textContent=origTxt;},2800);
+    }
+  }finally{
+    ab.disabled=false;
+    if(ab.textContent==="Reklam yükleniyor...")ab.textContent=origTxt;
+  }
+});
 $("dthNew").addEventListener("click",()=>{
   if(!confirm("Kayıt tamamen silinip yeni oyun başlayacak. Emin misin?"))return;
   setFlag(false);try{doRestart()}catch(e){try{localStorage.removeItem("k3d4")}catch(_){}location.reload()}
@@ -6535,6 +6629,9 @@ $("dthNew").addEventListener("click",()=>{
 
 /* --- doğma --- */
 function birth(rev,cu){
+  if(rev&&!window.__k3dSkipInterstitialOnBirth&&window.__k3dRequestAd){
+    window.__k3dRequestAd("interstitial","k3d_revive");
+  }
   const x=$("brnX");bs.querySelector("h1").textContent=(cu&&cu.h)||"Doğdun";
   x.textContent=cu&&cu.p?cu.p:rev?("Yeniden gözlerini açtın. Gün "+dayN()+"."):((G.name?G.name+", ":"")+"küllerin arasında gözlerini açtın. Dünyanın bitmesine 120 gün var.");
   bs.style.display="none";void bs.offsetWidth;bs.style.display="block";bs.style.pointerEvents="auto";
@@ -12771,6 +12868,7 @@ rd.render=function(s,c){let sx=0,sy=0,sz=0,sh=0;
       : "🤖 "+prof.escortTag+": 'İstasyon peronuna döndün — buraya istediğin zaman geri gelebilirsin, roketine yardım etmeye her zaman hazırız!'";
     msg(farewellToast);
     save();
+    if(window.__k3dRequestAd)window.__k3dRequestAd("interstitial","k3d_station_exit");
     if(shouldShowFarewell&&prog){
       openSadRobotModal({
         id:"farewell_5139_"+st.id,
@@ -13687,6 +13785,7 @@ rd.render=function(s,c){let sx=0,sy=0,sz=0,sh=0;
     if(fd){fd.style.opacity=0.72;setTimeout(()=>{if(fd)fd.style.opacity=0;},260);}
     msg("🏭 Fabrika avlusuna çıktın.");
     save();
+    if(window.__k3dRequestAd)window.__k3dRequestAd("interstitial","k3d_factory_exit");
   }
 
   function getFactoryInteractTarget(){

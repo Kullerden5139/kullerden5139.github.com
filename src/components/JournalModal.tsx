@@ -1,11 +1,12 @@
-import React from 'react';
-import { Clock, FileText, Save } from 'lucide-react';
+import React, { useState } from 'react';
+import { Clock, FileText, Save, Tv, Zap } from 'lucide-react';
 import { PDA_CLUES, formatHourRange } from '../game/floors';
 import type { BasementClue, FloorId, KeyDef, Paper5139Def, StaffItemDef, StaffScheduleItem } from '../game/types';
 
 interface JournalModalProps {
   hospitalTimeStr: string;
   dayPhaseLabel: string;
+  flashlightBattery: number;
   keys: KeyDef[];
   pdaFound: number[];
   papers5139: Paper5139Def[];
@@ -22,12 +23,14 @@ interface JournalModalProps {
   onAdvanceHours: (hours: number) => void;
   onOpenPaper: (paperId: string) => void;
   onSaveGame: () => void;
+  onWatchAdRecharge?: () => Promise<{ rewarded: boolean; message?: string }>;
   onClose: () => void;
 }
 
 export const JournalModal: React.FC<JournalModalProps> = ({
   hospitalTimeStr,
   dayPhaseLabel,
+  flashlightBattery,
   keys,
   pdaFound,
   papers5139,
@@ -44,8 +47,11 @@ export const JournalModal: React.FC<JournalModalProps> = ({
   onAdvanceHours,
   onOpenPaper,
   onSaveGame,
+  onWatchAdRecharge,
   onClose,
 }) => {
+  const [adBusy, setAdBusy] = useState(false);
+  const [adNotice, setAdNotice] = useState<string | null>(null);
   const cipherDigits = [0, 1, 2, 3, 4, 5].map((idx) => {
     const foundPaper = papers5139.find((p) => p.found && p.cipherIndex === idx);
     return foundPaper?.cipherDigit ?? '_';
@@ -54,6 +60,22 @@ export const JournalModal: React.FC<JournalModalProps> = ({
   const foundPapersCount = papers5139.filter((p) => p.found).length;
   const collectedStaffCount = staffItems.filter((s) => s.found).length;
   const basementCodeDisplay = basementClues.map((c) => (c.found ? c.codePart : '__')).join(' ');
+
+  const handleAdRecharge = async () => {
+    if (!onWatchAdRecharge || adBusy || flashlightBattery >= 100) return;
+    setAdBusy(true);
+    setAdNotice(null);
+    try {
+      const res = await onWatchAdRecharge();
+      if (res.rewarded) {
+        setAdNotice('El feneri pili %100 dolduruldu.');
+      } else if (res.message) {
+        setAdNotice(res.message);
+      }
+    } finally {
+      setAdBusy(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#030506]/90 p-3 sm:p-4">
@@ -95,8 +117,27 @@ export const JournalModal: React.FC<JournalModalProps> = ({
               <Clock className="h-3.5 w-3.5" />
               <span>+3 Saat</span>
             </button>
+            {onWatchAdRecharge && (
+              <button
+                type="button"
+                disabled={adBusy || flashlightBattery >= 100}
+                onClick={handleAdRecharge}
+                title="Ödüllü reklam izleyerek el feneri pilini %100 doldur"
+                className="flex items-center gap-1 rounded-lg border border-[#f59e0b]/55 bg-[#261a08] px-2.5 py-1.5 text-xs font-semibold text-[#fde68a] transition-colors hover:bg-[#38260c] disabled:opacity-50"
+              >
+                <Tv className="h-3.5 w-3.5 text-[#fbbf24]" />
+                <Zap className="h-3 w-3 text-[#fde047]" />
+                <span>{adBusy ? 'Yükleniyor...' : `Pil %${flashlightBattery} → %100`}</span>
+              </button>
+            )}
           </div>
         </div>
+
+        {adNotice && (
+          <div className="mb-4 rounded-lg border border-[#f59e0b]/40 bg-[#1c1407] px-3 py-2 text-xs text-[#fde68a]">
+            {adNotice}
+          </div>
+        )}
 
         {/* Kaçırılmaması Gereken Anahtarlar */}
         <div className="mb-5">
