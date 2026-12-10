@@ -2418,29 +2418,59 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
             >
               🤖 Rehber Yardımı
             </button>
-            <button
-              type="button"
-              disabled={adBusy || solvedAnim}
-              onClick={async () => {
-                if (adBusy || solvedAnim) return;
-                onSound('click', 480);
-                setAdBusy(true);
-                setStatusMsg('Ödüllü reklam hazırlanıyor...');
-                try {
-                  const res = await showRewarded('puzzle_skip');
-                  if (res.rewarded) {
-                    triggerSuccess('Acil geçiş protokolü ile kilit açıldı!');
-                  } else {
-                    setStatusMsg(res.message || 'Reklam tamamlanmadı.');
-                  }
-                } finally {
-                  setAdBusy(false);
-                }
-              }}
-              className="rounded-lg border border-[#f59e0b]/60 bg-[#2b1d09] px-3.5 py-2 text-xs font-semibold text-[#fde68a] hover:bg-[#3b280d] disabled:opacity-50 sm:text-sm"
-            >
-              {adBusy ? 'Reklam Yükleniyor...' : '📺 Reklam İzle · Kilidi Geç'}
-            </button>
+            {(() => {
+              const [adWatchedCount, setAdWatchedCount] = useState<number>(0);
+              const label =
+                adWatchedCount === 0
+                  ? '📺 Reklam İzle (1/3) · İpucu / Rakam'
+                  : adWatchedCount === 1
+                  ? '📺 Reklam İzle (2/3) · Bölüm / Kısım'
+                  : adWatchedCount === 2
+                  ? '📺 Reklam İzle (3/3) · Tam Çözüm'
+                  : '✓ Ödül Tamam';
+
+              return (
+                <button
+                  type="button"
+                  disabled={adBusy || solvedAnim || adWatchedCount >= 3}
+                  onClick={async () => {
+                    if (adBusy || solvedAnim || adWatchedCount >= 3) return;
+                    onSound('click', 480);
+                    setAdBusy(true);
+                    setStatusMsg('Ödüllü reklam yükleniyor...');
+                    try {
+                      const res = await showRewarded('puzzle_skip');
+                      if (res.rewarded) {
+                        const nextCount = adWatchedCount + 1;
+                        setAdWatchedCount(nextCount);
+                        if (nextCount === 1) {
+                          if (puzzle.expectedCode) {
+                            setDigits(puzzle.expectedCode[0]);
+                          }
+                          setStatusMsg('1/3 video izlendi: 1. ipucu veya şifre rakamı verildi.');
+                          onSound('digit', 520);
+                        } else if (nextCount === 2) {
+                          if (puzzle.expectedCode) {
+                            setDigits(puzzle.expectedCode.slice(0, Math.ceil(puzzle.expectedCode.length / 2)));
+                          }
+                          setStatusMsg('2/3 video izlendi: Şifrenin veya bulmacanın bir bölümü açıldı.');
+                          onSound('gear', 600);
+                        } else {
+                          triggerSuccess('3 video izlendi · Tam ödül verildi ve kilit açıldı!');
+                        }
+                      } else {
+                        setStatusMsg(res.message || 'Reklam tamamlanmadı.');
+                      }
+                    } finally {
+                      setAdBusy(false);
+                    }
+                  }}
+                  className="rounded-lg border border-[#f59e0b]/60 bg-[#2b1d09] px-3.5 py-2 text-xs font-semibold text-[#fde68a] hover:bg-[#3b280d] disabled:opacity-50 sm:text-sm"
+                >
+                  {adBusy ? 'Reklam Yükleniyor...' : label}
+                </button>
+              );
+            })()}
           </div>
           <button
             type="button"

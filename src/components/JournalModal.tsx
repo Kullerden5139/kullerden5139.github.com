@@ -122,12 +122,18 @@ export const JournalModal: React.FC<JournalModalProps> = ({
                 type="button"
                 disabled={adBusy || flashlightBattery >= 100}
                 onClick={handleAdRecharge}
-                title="Ödüllü reklam izleyerek el feneri pilini %100 doldur"
+                title="3 aşamalı ödüllü reklam sistemi: 1. video %33, 2. video %66, 3. video %100 pil şarjı sağlar"
                 className="flex items-center gap-1 rounded-lg border border-[#f59e0b]/55 bg-[#261a08] px-2.5 py-1.5 text-xs font-semibold text-[#fde68a] transition-colors hover:bg-[#38260c] disabled:opacity-50"
               >
                 <Tv className="h-3.5 w-3.5 text-[#fbbf24]" />
                 <Zap className="h-3 w-3 text-[#fde047]" />
-                <span>{adBusy ? 'Yükleniyor...' : `Pil %${flashlightBattery} → %100`}</span>
+                <span>
+                  {adBusy
+                    ? 'Yükleniyor...'
+                    : flashlightBattery >= 100
+                    ? '✓ Pil Tam Dolu'
+                    : '📺 Reklam İzle (3 Aşama)'}
+                </span>
               </button>
             )}
           </div>

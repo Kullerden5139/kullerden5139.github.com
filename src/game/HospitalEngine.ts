@@ -76,6 +76,11 @@ interface SavedGameData {
   pharmacyKits?: number;
   treatedPatientIds?: string[];
   labSamplesFoundIds?: string[];
+  code5139?: string;
+  xrayCode?: string;
+  archiveCode?: string;
+  psychDialAnswer?: number[];
+  basementCluesData?: Array<{ id: string; codePart: string; found: boolean }>;
 }
 
 interface Collider {
@@ -390,6 +395,27 @@ export class HospitalEngine {
   private papers5139: Paper5139Def[] = createInitialPapers5139();
   private activePaper: Paper5139Def | null = null;
   private floor10SealMats: THREE.MeshBasicMaterial[] = [];
+
+  private code5139 = '730592';
+  private xrayCode = '4829';
+  private archiveCode = '6194';
+  private psychDialAnswer = [3, 0, 5, 1];
+
+  private generateRandomCodes(): void {
+    this.code5139 = Array.from({ length: 6 }, () => Math.floor(Math.random() * 10)).join('');
+    this.xrayCode = Array.from({ length: 4 }, () => Math.floor(Math.random() * 10)).join('');
+    this.archiveCode = Array.from({ length: 4 }, () => Math.floor(Math.random() * 10)).join('');
+    this.psychDialAnswer = Array.from({ length: 4 }, () => Math.floor(Math.random() * 6));
+    this.basementClues.forEach((c) => {
+      c.codePart = String(Math.floor(10 + Math.random() * 90));
+      c.found = false;
+    });
+    this.papers5139.forEach((p) => {
+      if (p.cipherIndex !== undefined) {
+        p.cipherDigit = this.code5139[p.cipherIndex];
+      }
+    });
+  }
   private staffItems: StaffItemDef[] = STAFF_ROOM_CONFIGS.map((c) => ({
     id: c.id,
     floor: c.floor,
@@ -474,6 +500,10 @@ export class HospitalEngine {
     this.container = container;
     this.onUpdate = onUpdate;
     this.touchDevice = this.detectTouchDevice();
+    const hasExistingSave = Boolean(window.localStorage.getItem(SAVE_STORAGE_KEY));
+    if (!hasExistingSave) {
+      this.generateRandomCodes();
+    }
     this.initThree();
     this.buildWorld();
     this.bindEvents();
@@ -1257,8 +1287,8 @@ export class HospitalEngine {
               this.openPuzzle({
                 kind: 'door_5139',
                 title: 'Oda 5139 Güvenlik Kilidi',
-                description: 'Hastanenin 4 PDA kaydından elde ettiğin 4 haneli kodu gir.',
-                expectedCode: CODE_5139,
+                description: 'Hastanenin PDA kayıtları ve personel odalarındaki 6 şifre kâğıdından elde ettiğin 6 haneli kodu gir.',
+                expectedCode: this.code5139,
                 onSolve: () => {
                   lock5139.opened = true;
                   lock5139.collider.active = false;
@@ -2420,8 +2450,8 @@ export class HospitalEngine {
           kind: 'xray_code',
           title: 'Kat 2 · Röntgen Teşhis Kilidi',
           description: 'Kuzey odalarındaki ışıklı röntgen filmlerini soldan sağa sırayla oku (4 haneli teşhis kodu).',
-          hint: 'Oda 201 (iki film), Oda 203 ve Oda 205 duvarlarındaki parlayan röntgen rakamlarına bak.',
-          expectedCode: XRAY_CODE,
+          hint: 'Oda 201, 203 ve 205 duvarlarındaki parlayan röntgen rakamlarına bak.',
+          expectedCode: this.xrayCode,
           onSolve: () => {
             this.puzzlesSolved.add('xray_code');
             const door = this.lockedDoors.find((d) => d.id === 'ld_2');
@@ -5865,6 +5895,9 @@ export class HospitalEngine {
   // --- Controls & Lifecycle ---
 
   start(): void {
+    if (!window.localStorage.getItem(SAVE_STORAGE_KEY)) {
+      this.generateRandomCodes();
+    }
     this.clock.getDelta();
     this.started = true;
     this.audio.init();
@@ -5876,6 +5909,14 @@ export class HospitalEngine {
     );
     this.emitSnapshot();
   }
+
+  startNewGame(): void {
+    this.deleteSave();
+    this.generateRandomCodes();
+    this.start();
+  }
+
+
 
   private refreshSaveSummary(): void {
     try {
@@ -5946,6 +5987,11 @@ export class HospitalEngine {
         pharmacyKits: this.pharmacyKits,
         treatedPatientIds: Array.from(this.treatedPatients),
         labSamplesFoundIds: Array.from(this.labSamples),
+        code5139: this.code5139,
+        xrayCode: this.xrayCode,
+        archiveCode: this.archiveCode,
+        psychDialAnswer: [...this.psychDialAnswer],
+        basementCluesData: this.basementClues.map((c) => ({ id: c.id, codePart: c.codePart, found: c.found })),
       };
       window.localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(data));
       this.lastSavedAt = data.savedAt;
@@ -6008,6 +6054,27 @@ export class HospitalEngine {
       this.pharmacyKits = typeof d.pharmacyKits === 'number' ? d.pharmacyKits : 0;
       this.treatedPatients = new Set(d.treatedPatientIds ?? []);
       this.labSamples = new Set(d.labSamplesFoundIds ?? []);
+      if (d.code5139) this.code5139 = d.code5139;
+      if (d.xrayCode) this.xrayCode = d.xrayCode;
+      if (d.archiveCode) this.archiveCode = d.archiveCode;
+      if (Array.isArray(d.psychDialAnswer) && d.psychDialAnswer.length === 4) {
+        this.psychDialAnswer = [...d.psychDialAnswer];
+      }
+      if (Array.isArray(d.basementCluesData)) {
+        const map = new Map(d.basementCluesData.map((bc) => [bc.id, bc]));
+        this.basementClues.forEach((c) => {
+          const match = map.get(c.id);
+          if (match) {
+            c.codePart = match.codePart;
+            c.found = match.found;
+          }
+        });
+      }
+      this.papers5139.forEach((p) => {
+        if (p.cipherIndex !== undefined) {
+          p.cipherDigit = this.code5139[p.cipherIndex];
+        }
+      });
       const bClueSet = new Set(d.basementCluesFoundIds ?? []);
       this.basementClues.forEach((c) => {
         c.found = bClueSet.has(c.id);
@@ -6091,6 +6158,7 @@ export class HospitalEngine {
     } catch {
       // ignore
     }
+    this.generateRandomCodes();
     this.saveSummary = null;
     this.lastSavedAt = null;
     this.emitSnapshot();
@@ -6362,10 +6430,18 @@ export class HospitalEngine {
     this.emitSnapshot();
   }
 
-  grantAdBatteryBoost(): void {
-    this.flashlightBattery = 100;
-    this.audio.playKeyPickup();
-    this.say('Acil Jeneratör', 'El feneri pili %100 dolduruldu!');
+  grantAdBatteryBoost(tier = 3): void {
+    if (tier === 1) {
+      this.flashlightBattery = Math.min(100, this.flashlightBattery + 35);
+      this.say('Acil Jeneratör (1/3)', '1. Reklam ile el feneri pili +35% şarj edildi!');
+    } else if (tier === 2) {
+      this.flashlightBattery = Math.min(100, this.flashlightBattery + 35);
+      this.say('Acil Jeneratör (2/3)', '2. Reklam ile el feneri pili ek +35% şarj edildi!');
+    } else {
+      this.flashlightBattery = 100;
+      this.audio.playKeyPickup();
+      this.say('Acil Jeneratör (3/3)', '3. Reklam ile el feneri pili %100 tamamen dolduruldu!');
+    }
     this.saveGame(true);
     this.emitSnapshot();
   }

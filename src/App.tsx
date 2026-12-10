@@ -91,10 +91,20 @@ export default function App() {
     });
   };
 
+  const [batteryAdWatchedCount, setBatteryAdWatchedCount] = useState<number>(0);
+
   const handleWatchBatteryAd = async () => {
     const res = await showRewarded('battery_recharge');
     if (res.rewarded) {
-      engineRef.current?.grantAdBatteryBoost();
+      const nextCount = batteryAdWatchedCount + 1;
+      setBatteryAdWatchedCount(nextCount);
+      if (nextCount === 1) {
+        engineRef.current?.grantAdBatteryBoost(33);
+      } else if (nextCount === 2) {
+        engineRef.current?.grantAdBatteryBoost(66);
+      } else {
+        engineRef.current?.grantAdBatteryBoost(100);
+      }
     }
     return res;
   };
@@ -560,7 +570,7 @@ export default function App() {
                   </button>
 
                   <button
-                    onClick={() => engineRef.current?.start()}
+                    onClick={() => engineRef.current?.startNewGame()}
                     className="flex items-center gap-2 rounded-xl border border-[#4fd1c5]/60 bg-[#0e2725] px-5 py-3.5 text-sm font-semibold text-[#dbe8e6] transition-all hover:bg-[#153a37] active:scale-95"
                   >
                     <KeyRound className="h-4 w-4 text-[#4fd1c5]" />
@@ -579,7 +589,7 @@ export default function App() {
               </div>
             ) : (
               <button
-                onClick={() => engineRef.current?.start()}
+                onClick={() => engineRef.current?.startNewGame()}
                 className="mt-6 flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-[#d97706] via-[#ea580c] to-[#dc2626] px-9 py-4 text-base font-bold text-white shadow-[0_0_35px_rgba(234,88,12,0.7)] transition-all hover:scale-105 hover:shadow-[0_0_55px_rgba(249,115,22,0.95)] active:scale-95 sm:mt-7 sm:px-11 sm:text-lg"
               >
                 <Flame className="h-5 w-5 animate-bounce text-[#fef08a]" />
