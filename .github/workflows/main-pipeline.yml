@@ -105,9 +105,13 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
+      - name: Rename APK with Version Number
+        run: |
+          mv android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/Kullerden-v1.0.${{ github.run_number }}.apk
+
       - name: Upload Kullerden APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Kullerden-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Kullerden-APK-v1.0.${{ github.run_number }}
+          path: android/app/build/outputs/apk/debug/Kullerden-v1.0.${{ github.run_number }}.apk
           if-no-files-found: error
