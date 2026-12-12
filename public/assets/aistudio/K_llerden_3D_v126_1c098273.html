@@ -12136,8 +12136,8 @@ rd.render=function(s,c){let sx=0,sy=0,sz=0,sh=0;
       updateHeldTool(activeModel,{kazmaLv:state.kazmaLv,baltaLv:state.baltaLv});
 
       // Left hand: flashlight or torch if owned and not already holding fener in right hand
-      const showLeftFlash=!isOverworld||(state.hasFener&&activeModel!=="fener");
-      const showLeftTorch=isOverworld&&(state.alevM||state.ayM)&&!showLeftFlash;
+      const showLeftFlash=!eating&&state.hasFener&&(state.fon||(!isOverworld&&activeModel!=="fener"));
+      const showLeftTorch=!eating&&(isOverworld&&(state.alevM||state.ayM)&&!showLeftFlash);
       if(leftHand.userData.flashGroup)leftHand.userData.flashGroup.visible=showLeftFlash;
       if(leftHand.userData.lens)leftHand.userData.lens.visible=showLeftFlash&&!!state.fon;
       if(leftHand.userData.torchGroup){

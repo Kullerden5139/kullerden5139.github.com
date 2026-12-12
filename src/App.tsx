@@ -740,6 +740,10 @@ export default function App() {
           </div>
         </div>
       )}
+      {/* Version Display in bottom-right corner */}
+      <div className="fixed bottom-2 right-3 z-50 pointer-events-none font-mono-num text-[11px] text-white/30">
+        v1.0.{import.meta.env.VITE_APP_VERSION || 'dev'}
+      </div>
     </div>
   );
 }
