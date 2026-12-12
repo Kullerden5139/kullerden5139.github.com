@@ -16,6 +16,7 @@ export type PuzzleKind =
   | 'xray_code'          // Kat 2: Röntgen negatoskop kod kilidi (4 hane)
   | 'archive_cipher'     // Kat 9: Arşiv 4 haneli şifre kodu
   | 'door_5139'          // Kat 11 Oda 5139: 6 haneli ana şifre
+  | 'code_5132'          // Kat 11 Oda 5132: 4 haneli kara kutu şifresi
   | 'basement_exit_code';// Bodrum Çıkış: 6 haneli çıkış şifresi
 
 export type CutscenePhase = 'none' | 'knockout' | 'time_warp' | 'waking';
@@ -27,12 +28,26 @@ export interface BasementClue {
   found: boolean;
 }
 
+export type PlayerAvatarId = 'arastirmaci' | 'cerrah' | 'nobetci' | 'anka';
+export type PlayerOutfitId = 'cerrahi_turkuaz' | 'karantina_amber' | 'anka_kizil' | 'gece_antrasit';
+export type PlayerTraitId = 'enerjik' | 'hizli' | 'dikkatli';
+
+export interface PlayerProfile {
+  name: string;
+  avatar: PlayerAvatarId;
+  outfit: PlayerOutfitId;
+  skinTone: string;
+  trait: PlayerTraitId;
+  badgeNo: string;
+}
+
 export interface SaveSummary {
   savedAt: number;
   locationLabel: string;
   keysFound: number;
   elapsedSeconds: number;
   worldsMerged: boolean;
+  playerName?: string;
 }
 
 export interface KeyDef {
@@ -64,6 +79,7 @@ export interface ActivePuzzle {
   description: string;
   hint?: string;
   expectedCode?: string;
+  expectedDial?: number[];
   variant?: number;
   onSolve: () => void;
 }
@@ -170,6 +186,9 @@ export interface GameSnapshot {
   basementCoreFound: boolean;
   basementHiddenKeyFound: boolean;
   basementVisited: boolean;
+  hasEcho5132: boolean;
+  code5132Revealed: boolean;
+  code5132Value: string;
   muted: boolean;
   elevatorOpen: boolean;
   elevatorPhase: ElevatorPhase;
@@ -187,4 +206,5 @@ export interface GameSnapshot {
   hasSave: boolean;
   saveSummary: SaveSummary | null;
   lastSavedAt: number | null;
+  playerProfile: PlayerProfile;
 }

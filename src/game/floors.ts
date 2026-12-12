@@ -138,11 +138,11 @@ export const FLOOR_META: Record<FloorId, FloorMeta> = {
   },
   11: {
     id: 11,
-    name: 'Kat 11 · 5139 Özel Karantina',
-    subtitle: '3 Oda · 2 Zor Mühür + Oda 5139',
+    name: 'Kat 11 · 5139 & 5132 Karantina',
+    subtitle: '4 Oda · 2 Mühür + Oda 5139 & Oda 5132',
     difficultyLabel: 'Seviye 11 · Final',
     difficultyStars: 11,
-    medicalTheme: 'Boru & Çark Mühürleri & Oda 5139 Şifresi',
+    medicalTheme: 'Boru & Çark Mühürleri, Oda 5139 & Kayıp Prototip 5132',
     ambientHex: 0x4c1420,
     fogHex: 0x0b0305,
     lightHex: 0xf43f5e,
@@ -768,7 +768,7 @@ export function makeXrayTexture(codeDigit: string, label: string, maxAnisotropy 
   return new THREE.MeshBasicMaterial({ map: tex });
 }
 
-export function makeMuralMaterial(maxAnisotropy = 4): THREE.MeshBasicMaterial {
+export function makeMuralMaterial(maxAnisotropy = 4, seq: number[] = MURAL_SEQ): THREE.MeshBasicMaterial {
   const c = document.createElement('canvas');
   c.width = 1024;
   c.height = 256;
@@ -779,7 +779,7 @@ export function makeMuralMaterial(maxAnisotropy = 4): THREE.MeshBasicMaterial {
   ctx.lineWidth = 6;
   ctx.strokeRect(8, 8, 1008, 240);
 
-  MURAL_SEQ.forEach((sym, i) => {
+  seq.forEach((sym, i) => {
     drawSymbol(ctx, sym, 48 + i * 240, 32, 180, '#fda4af');
   });
 

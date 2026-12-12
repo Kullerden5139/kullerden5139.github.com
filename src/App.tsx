@@ -29,6 +29,7 @@ import {
   showMenuBanner,
   showRewarded,
 } from './ads/adService';
+import { CharacterCustomizeCard } from './components/CharacterCustomizeCard';
 import { ComaCutsceneOverlay } from './components/ComaCutsceneOverlay';
 import { ConfrontationModal } from './components/ConfrontationModal';
 import { ElevatorModal } from './components/ElevatorModal';
@@ -187,6 +188,9 @@ export default function App() {
                   {snap.worldsMerged && !snap.inBasement && (
                     <span className="text-[11px] font-semibold text-[#34d399]">· Birleşik Boyut</span>
                   )}
+                  <span className="font-mono-num rounded bg-[#112423] px-1.5 py-0.5 text-[10px] font-semibold text-[#7fe0d0]">
+                    {snap.playerProfile.name} · {snap.playerProfile.badgeNo}
+                  </span>
                 </div>
 
                 <div className="font-mono-num flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[#bfd2cf] sm:text-xs">
@@ -528,6 +532,12 @@ export default function App() {
               )}
             </div>
 
+            {/* Player Identity & Appearance Customization */}
+            <CharacterCustomizeCard
+              profile={snap.playerProfile}
+              onChange={(patch) => engineRef.current?.setPlayerProfile(patch)}
+            />
+
             {/* Action Buttons: Continue or New Game */}
             {snap.hasSave && snap.saveSummary ? (
               <div className="mt-6 flex w-full max-w-lg flex-col items-center gap-3 sm:mt-7">
@@ -535,7 +545,7 @@ export default function App() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#fdba74]">
                       <Save className="h-3.5 w-3.5 text-[#fb923c]" />
-                      Kayıtlı İlerleme Bulundu
+                      Kayıtlı İlerleme{snap.saveSummary.playerName ? ` · ${snap.saveSummary.playerName}` : ''}
                     </span>
                     <span className="font-mono-num text-[11px] text-[#9cb4b1]">
                       {new Date(snap.saveSummary.savedAt).toLocaleString('tr-TR', {
@@ -570,7 +580,7 @@ export default function App() {
                   </button>
 
                   <button
-                    onClick={() => engineRef.current?.startNewGame()}
+                    onClick={() => engineRef.current?.startNewGame(snap.playerProfile)}
                     className="flex items-center gap-2 rounded-xl border border-[#4fd1c5]/60 bg-[#0e2725] px-5 py-3.5 text-sm font-semibold text-[#dbe8e6] transition-all hover:bg-[#153a37] active:scale-95"
                   >
                     <KeyRound className="h-4 w-4 text-[#4fd1c5]" />
@@ -589,7 +599,7 @@ export default function App() {
               </div>
             ) : (
               <button
-                onClick={() => engineRef.current?.startNewGame()}
+                onClick={() => engineRef.current?.startNewGame(snap.playerProfile)}
                 className="mt-6 flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-[#d97706] via-[#ea580c] to-[#dc2626] px-9 py-4 text-base font-bold text-white shadow-[0_0_35px_rgba(234,88,12,0.7)] transition-all hover:scale-105 hover:shadow-[0_0_55px_rgba(249,115,22,0.95)] active:scale-95 sm:mt-7 sm:px-11 sm:text-lg"
               >
                 <Flame className="h-5 w-5 animate-bounce text-[#fef08a]" />
@@ -634,6 +644,7 @@ export default function App() {
 
       {snap?.journalOpen && (
         <JournalModal
+          playerProfile={snap.playerProfile}
           hospitalTimeStr={snap.hospitalTimeStr}
           dayPhaseLabel={snap.dayPhaseLabel}
           flashlightBattery={snap.flashlightBattery}
@@ -650,6 +661,9 @@ export default function App() {
           basementClues={snap.basementClues}
           basementCoreFound={snap.basementCoreFound}
           basementHiddenKeyFound={snap.basementHiddenKeyFound}
+          hasEcho5132={snap.hasEcho5132}
+          code5132Revealed={snap.code5132Revealed}
+          code5132Value={snap.code5132Value}
           onAdvanceHours={(h) => engineRef.current?.advanceTimeHours(h)}
           onOpenPaper={(id) => engineRef.current?.openPaper(id)}
           onSaveGame={handleManualSave}
@@ -680,6 +694,7 @@ export default function App() {
         <ConfrontationModal
           stage={snap.confrontationStage}
           replyText={snap.confrontationReply}
+          playerName={snap.playerProfile.name}
           onChoose={(c) => engineRef.current?.chooseConfrontation(c)}
         />
       )}

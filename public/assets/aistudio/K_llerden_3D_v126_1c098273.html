@@ -27,7 +27,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #hlp{position:fixed;left:50%;bottom:calc(8px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);font-size:12px;color:var(--mut);text-align:center;width:96vw}
 #joy{position:fixed;left:18px;bottom:calc(34px + env(safe-area-inset-bottom,0px));width:116px;height:116px;border-radius:50%;background:rgba(255,255,255,.08);border:1px solid var(--bd);touch-action:none}
 #joyk{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;background:var(--pn);border:1px solid var(--bd)}
-#btns{position:fixed;right:10px;bottom:calc(36px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(3,58px);gap:6px}
+#btns{position:fixed;right:0;bottom:calc(10px + env(safe-area-inset-bottom,0px));width:300px;height:290px;display:block;grid-template-columns:none;gap:0;transform-origin:100% 100%;transform:scale(var(--sc,1));pointer-events:none;z-index:5}
 button{font:inherit;font-weight:700;color:var(--tx);background:var(--pn);border:1px solid var(--bd);min-height:44px;padding:5px;cursor:pointer}
 button:active:not(:disabled){background:var(--ember);color:#111}button:focus-visible{outline:2px solid var(--ember)}button:disabled{opacity:.4}
 #fade,#flash,#hurt{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .8s}
@@ -70,7 +70,7 @@ button:active:not(:disabled){background:var(--ember);color:#111}button:focus-vis
 <div id="pm" class="pn pop"><h3>Menü</h3><div id="pmInfo" style="font-size:13px;margin:6px 0 10px;color:var(--mut)"></div><button id="pmResume">Devam et</button><button id="pmSave">💾 Kaydet</button><button id="pmAdPack" style="border-color:#d97706;color:#fde68a">📺 Reklam İzle · Yardım Paketi</button><button id="pmWear">🎽 Giyim</button><button id="pmRestart">Yeniden başla</button></div>
 <div id="err" class="pn pop" style="border:1px solid #d9634a"><h3>Bir sorun oluştu</h3><p id="errt" style="font-size:13px;color:var(--mut);word-break:break-word"></p><button id="errRestart">Yeniden başla</button></div>
 <div id="fade"></div><div id="flash"></div><div id="hurt"></div>
-<div id="ov"><div><h1 id="oh">Küllerden</h1><p id="ot">Dünya 120 gün sonra patlayacak. Sen 18 yaşındasın ve bu dünyada tek başınasın.<br>Yıkık, yosunlu büyük yapıların içine gir, eşya ara. Malzemelerle ya gökyüzüne kaçacak bir roket, ya da patlamaya dayanacak çelik bir sığınak yapacaksın.</p><div id="chr" style="margin:12px 0;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><input id="pnm" maxlength="14" placeholder="Adın" style="padding:10px;border-radius:8px;border:1px solid #888;background:#1a1a1a;color:#fff;font-size:16px;width:150px"><select id="psx" style="padding:10px;border-radius:8px;border:1px solid #888;background:#1a1a1a;color:#fff;font-size:16px"><option value="e">Erkek</option><option value="k">Kadın</option></select><select id="pdf" style="padding:10px;border-radius:8px;border:1px solid #888;background:#1a1a1a;color:#fff;font-size:16px"><option value="k">Kolay</option><option value="n" selected>Normal</option><option value="z">Zor</option></select></div><button id="ob">Başla</button></div></div>
+<div id="ov" style="display:none"><div><h1 id="oh">Küllerden</h1><p id="ot"></p><button id="ob">Devam</button></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (()=>{
@@ -153,7 +153,7 @@ button:active:not(:disabled){background:var(--ember);color:#111}button:focus-vis
 <script>
 "use strict";
 const $=i=>document.getElementById(i),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),R=Math.random;
-const CS=32,RAD=2,DAYLEN=150,TWARP=t=>{const h=((t%1)+1)%1*24;return h>=5&&h<8?1:h>=8&&h<16?.65:h>=16&&h<19.5?.7:1.5},TOTAL=120,SHD=111,SH={x:150,z:-190},NEED={hurda:8,celik:2,altinK:1,kristal:1,cam:2};
+const CS=32,RAD=2,DAYLEN=150,TWARP=t=>{const h=((t%1)+1)%1*24;return h>=5&&h<8?1:h>=8&&h<16?.65:h>=16&&h<19.5?.7:1.5},TOTAL=120,SHD=120,BOOM_AT=123,SH={x:150,z:-190},NEED={hurda:8,celik:2,altinK:1,kristal:1,cam:2};
 const IT={odun:"Odun",tas:"Taş",lif:"Lif",meyve:"Meyve",hurda:"Hurda",komur:"Kömür",bakirC:"Bakır cevheri",demirC:"Demir cevheri",altinC:"Altın cevheri",bakirK:"Bakır külçe",demirK:"Demir külçe",altinK:"Altın külçe",hamEt:"Çiğ et",et:"Pişmiş et",hamBalik:"Çiğ balık",balik:"Pişmiş balık",deri:"Deri",ok:"Ok",kalayC:"Kalay cevheri",kalayK:"Kalay külçe",kursunC:"Kurşun cevheri",kursunK:"Kurşun külçe",gumusC:"Gümüş cevheri",gumusK:"Gümüş külçe",kukurt:"Kükürt",tuz:"Tuz",kil:"Kil",kristal:"Kristal",elmas:"Elmas",kum:"Kum",celik:"Çelik",bronz:"Bronz",tugla:"Tuğla",cam:"Cam",kemik:"Kemik",yag:"Yağ",boynuz:"Boynuz",dis:"Kurt dişi",tuy:"Tavşan tüyü",ip:"İp",mantar:"Mantar",sifa:"Şifalı ot",ilac:"İlaç",kibrit:"Kibrit",tuzluEt:"Tuzlu et",okKursun:"Kurşun ok",okGumus:"Gümüş ok"};
 const ORE={komur:[0x1b1b1d,1,"komur",2],bakir:[0xc7733a,1,"bakirC",1],kalay:[0xb9bcc0,1,"kalayC",1],tuz:[0xf0f0f0,1,"tuz",2],kil:[0x9a6a4a,0,"kil",2],demir:[0xb07a68,2,"demirC",1],kursun:[0x56607a,2,"kursunC",1],kukurt:[0xe8d84a,2,"kukurt",2],kristal:[0x7ad8ff,3,"kristal",1,0x1a4a6a],gumus:[0xd8dce0,3,"gumusC",1,0x303436],altin:[0xf2c230,3,"altinC",1,0x6a4a00],elmas:[0xa8fff0,4,"elmas",1,0x1a6a60]};
 const ORN={};
@@ -554,7 +554,7 @@ function doE(){if(!okk()||act||!cur||$("cr").style.display==="block")return;cons
  else if(e.type==="ploot"){gone(e);G.taken[e.id]=1;A(e.k,e.n);act={t:0,d:1,k:"b"};msg("Hazine! +1 "+IT[e.k].toLowerCase())} else if(SRC[e.type]){const q=SRC[e.type],n=q[1]+(R()*2|0);A(q[0],n);gone(e);G.taken[e.id]=1;act={t:0,d:.9,k:"b"};msg("+"+n+" "+IT[q[0]].toLowerCase())} else if(e.type==="mine"){enterMine(e)} else if(e.type==="mexit"){exitMine(e)} else if(e.type==="loot"){gone(e);G.taken[e.id]=1;act={t:0,d:1,k:"b"};msg(lootRoll())} else if(e.type==="kaktus"){gone(e);G.taken[e.id]=1;G.water=clamp(G.water+15,0,100);act={t:0,d:.9,k:"b"};msg("Kaktüsten su aldın (+15 su).")} else if(e.type==="npc"){openDl(e)} else if(e.type==="shuttle"){if(true){launch={t:0,n:boardNpc()};pl.visible=false;flame.visible=true;$("fade").style.opacity=0;closeP();msg("Motorlar ateşlendi!")}else msg("Mekik hasarlı. Gerekli: "+ctext(NEED)+".")}
  save()}
 function showEnd(t,x){over=1;$("oh").textContent=t;$("ot").innerHTML=x;$("ob").textContent="Yeniden başla";$("ov").style.display="flex";$("ob").onclick=()=>{try{localStorage.removeItem("k3d4")}catch(e){}location.reload()}}
-$("ob").onclick=()=>{started=true;$("ov").style.display="none";msg("Yüzeyde büyük yıkık yapılar var; içine girip eşya ara. R ile matarandan su içersin.")};
+$("ob").onclick=()=>{started=true;$("ov").style.display="none"};
 /* ---- döngü ---- */
 const tVis=e=>{let o=e.o;if(!o||!o.isObject3D)return true;while(o){if(o.visible===false)return false;if(o===scene)return true;o=o.parent}return false};
 function targ(){let best=null,bd=9;const all=[];chunks.forEach(c=>all.push(...c.items));all.push(...built,...npcs);if(sh.visible)all.push(shE);
@@ -566,17 +566,20 @@ function hud(){BARS.forEach(b=>{$("v"+b[1]).textContent=Math.round(G[b[1]]);$("b
  const tn={uzayAraci:"Uzay aracı",zincir:"Zincir",telefon:"Telefon",balta:"Balta",kazma:["","Taş kazma","Bakır kazma","Demir kazma","Çelik kazma"][G.tools.kazma||0],bicak:"Bıçak",yay:"Yay",olta:"Olta",fener:"El feneri",kilic:"Çelik kılıç",matara:"Matara ("+(G.mat||0)+"/10)",elmasK:"Elmas kılıç",bkilic:"Bronz kılıç",zirh:"Deri zırh",kolye:"Diş kolye",kanca:"Boynuz kanca"};
  $("inv").innerHTML=Object.keys(IT).filter(k=>G.inv[k]>0).map(k=>"<em>"+IT[k]+" "+G.inv[k]+"</em>").join("")+(G.bag&&Object.keys(G.bag).length?"<em>🎒 Çantada "+Object.keys(G.bag).length+" çeşit</em>":"")+Object.keys(G.tools).filter(k=>G.tools[k]).map(k=>'<em class="t">'+tn[k]+"</em>").join("")||"<em>Envanter boş</em>";
  $("eq").textContent="Elde: "+G.eq+" · Giyim: "+(["mont","bot","sapka"].filter(k=>G.cl[k]).join(", ")||"yok");
- const h=(G.t%1)*24,D=Math.min(TOTAL,Math.floor(G.t)+1),left=Math.max(0,TOTAL-G.t);
+ const h=(G.t%1)*24,D=Math.min(TOTAL,Math.floor(G.t)+1),left=Math.max(0,TOTAL-G.t),bLeft=Math.max(0,BOOM_AT-G.t);
  $("dd").textContent=D;$("hh").textContent=String(Math.floor(h)).padStart(2,"0")+":"+String(Math.floor(h%1*60)).padStart(2,"0");
- $("cd").textContent="Patlamaya "+Math.floor(left)+" gün "+Math.floor(left%1*24)+" saat";
+ $("cd").textContent=G.t>=SHD?"🚀 Mekik indi! Patlamaya "+Math.floor(bLeft)+" gün "+Math.floor(bLeft%1*24)+" saat":"Patlamaya "+Math.floor(left)+" gün "+Math.floor(left%1*24)+" saat";
  {const tw=TOWN.map(t=>[Math.hypot(t[0]-G.x,t[1]-G.z),t]).sort((a,b)=>a[0]-b[0])[0],ddx=tw[1][0]-G.x,ddz=tw[1][1]-G.z;$("tw").textContent="Bölge: "+bname[biome(Math.floor(G.x/CS),Math.floor(G.z/CS))]+" · Kasaba "+Math.round(tw[0])+" m ("+(ddz<0?"K":"G")+(ddx>0?"D":"B")+")"}
  {let bn=null,bd=1e9;npcs.forEach(s=>{if(s.rec||s.boarded)return;const d=Math.hypot(s.x-G.x,s.z-G.z);if(d<bd){bd=d;bn=s}});const np=$("np");if(bn&&G.z<2500){np.style.display="block";$("nd").textContent="Hayatta kalan: "+bn.n+" · "+Math.round(bd)+" m";const vx=bn.x-G.x,vz=bn.z-G.z,fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);$("an").style.transform="rotate("+Math.atan2(vx*rx+vz*rz,vx*fx+vz*fz)+"rad)"}else np.style.display="none"}
- if(G.t>=SHD){$("sh").style.display="block";$("sd").textContent=Math.round(Math.hypot(SH.x-G.x,SH.z-G.z))+" m";
+ if(G.t>=SHD&&!shSeen){shSeen=1;sh.visible=beam.visible=true;msg("🚀 120 gün doldu! Ufukta bir ışık huzmesi belirdi: uzay mekiği indi! Takip göstergesi açıldı.")}
+ if(G.t<SHD&&shSeen&&!launch){shSeen=0;sh.visible=beam.visible=false}
+ if(G.t>=SHD&&shSeen&&sh.visible&&!launch){$("sh").style.display="block";$("sd").textContent=Math.round(Math.hypot(SH.x-G.x,SH.z-G.z))+" m";
   const vx=SH.x-G.x,vz=SH.z-G.z,fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);$("ar").style.transform="rotate("+Math.atan2(vx*rx+vz*rz,vx*fx+vz*fz)+"rad)"}
+ else{$("sh").style.display="none"}
  cur=over||launch?null:targ();const P=cur&&!sleeping?(cur.type==="water"?(G.eq==="olta"&&cur.fish?"Balık tut":"Su iç"):PR[cur.type]):"";
  $("pr").textContent=fishing?"Balık bekleniyor…":P?""+P:"";
  if(D!==lastDay){lastDay=D;msg("Gün "+D+(D>=104&&D<TOTAL?" · Gökyüzü kızıl, güneş büyüyor.":""))}
- if(G.t>=SHD&&!shSeen){shSeen=1;sh.visible=beam.visible=true;msg("Ufukta bir ışık huzmesi belirdi: bir uzay mekiği! Gerekli: "+ctext(NEED))}}
+}
 let last=performance.now(),hAcc=0,sAcc=0;
 let paused=false;
 const pm=$("pm");
@@ -589,7 +592,7 @@ function showErr(m){$("errt").textContent=m;$("err").style.display="block";pm.st
 function frame(now){try{const dt=Math.min(.05,(now-last)/1000);last=now;if(started&&!over&&!paused)step(dt);render3(dt)}catch(ex){showErr((ex&&ex.message)||String(ex));console.error(ex);return}requestAnimationFrame(frame)}
 addEventListener("error",e=>showErr(e.message||"Beklenmeyen hata"));
 function step(dt){
- if(!launch&&!boom){G.t+=dt/DAYLEN*(sleeping?0:1)*TWARP(G.t);if(G.t>=TOTAL)boom=.001}
+ if(!launch&&!boom){G.t+=dt/DAYLEN*(sleeping?0:1)*TWARP(G.t);if(G.t>=BOOM_AT)boom=.001}
  if(sleeping&&G.t>=slpT){sleeping=false;pl.visible=true;$("fade").style.opacity=0;msg("Güne uyandın.")}
  atk=Math.max(0,atk-dt);
  const h=(G.t%1)*24,s=Math.sin((h-6)/24*6.2832),lit=clamp(.5+.8*s,.08,1),ht=clamp((G.t-79)/30,0,1),gd=dt*(sleeping?0:1)*(launch?0:1),inH=inHouse()||inBld();
@@ -600,8 +603,8 @@ function step(dt){
  if(G.hp<=0&&!launch&&!boom){if(window.testDeath&&testDeath())return;showEnd("Son nefes","Gün "+Math.floor(G.t+1)+". Dünya seni de aldı. Ama her son, bir sonrakinin dersidir.");return}
  if(boom){boom+=dt;$("flash").style.opacity=clamp((boom-6)/1.2,0,1);if(boom>8){if(inShelter())showEnd("Çelik sığınakta hayatta kaldın","Güneş patladı ama sen çelik duvarların arkasındaydın. Dış dünya yandı, sen yeniden başladın. 120 gün sonra hâlâ 18 yaşındasın ve yeni bir dünyanın ilk insanısın.");else showEnd("Güneş patladı","120 gün doldu. Işık her şeyi yuttu. Sığınağın yoktu, mekiğin de hazır değildi.")}}
  if(launch){launch.t+=dt;sh.position.y=1.2*launch.t*launch.t;flame.scale.y=1+Math.sin(launch.t*40)*.2;beam.visible=false;
-  if(launch.t>30)startSpace(launch.n)}
- else if(!sleeping&&!boom){let fx=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-jz,sx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+jx;
+  if(launch.t>16)startSpace(launch.n)}
+ else if(!sleeping&&!boom&&!(window.CANO&&CANO.on())){let fx=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-jz,sx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+jx;
   const l=Math.hypot(fx,sx);if(l>.1&&!act){if(fishing){fishing=null;msg("Oltayı topladın.")}if(l>1){fx/=l;sx/=l}const run=runOn(),spd=(run?8.5:5)*(G.cl.bot?1.15:1)*(window.kzkF?kzkF():1)*dt,mx=-Math.sin(yaw)*fx+Math.cos(yaw)*sx,mz=-Math.cos(yaw)*fx-Math.sin(yaw)*sx;
    G.x+=mx*spd;G.z+=mz*spd;ang=Math.atan2(mx,mz);ph+=dt*(run?13:9)}else ph*=.9;collide()}
  if(fishing){fishing.t+=dt;if(fishing.t>fishing.w){const n=1+(R()<.3?1:0);A("hamBalik",n);msg("Balık yakaladın! +"+n+" çiğ balık");fishing.t=0;fishing.w=((G.tools.kanca?1.5:3)+R()*4)*(1-.08*skL("balik"))}}
@@ -696,7 +699,6 @@ const spot=new THREE.SpotLight(0xfff0c8,0,45,.55,.5,1.5);scene.add(spot,spot.tar
 function fener(){if(!okk())return;if(!G.tools.fener)return msg("El fenerin yok. Terk edilmiş binalarda ara.");G.fon=!G.fon;msg(G.fon?"El feneri açık.":"El feneri kapalı.")}
 
 updChunks();requestAnimationFrame(frame);
-if(G.t>.3||Object.keys(G.taken).length){$("ot").innerHTML="Kayıtlı oyun bulundu: Gün "+Math.floor(G.t+1)+". Devam et.";$("ob").textContent="Devam"}
 </script>
 <script>
 (()=>{
@@ -818,11 +820,13 @@ function begin(id,res){G.pid=id;G.space=1;G.pt=G.pt||{};G.pk=G.pk||{};G.sh=G.sh|
  if(res){ps.add(ship);ship.rotation.set(0,0,0);ramp.rotation.x=.36;flame2.visible=false;pl.visible=true;mode="play";if(Math.hypot(G.x,G.z)>130||isNaN(G.x)){G.x=0;G.z=7.5}msg(P.n+" · "+P.d);return}
  sp.add(ship);ship.rotation.set(0,0,0);ramp.rotation.x=-1.57;flame2.visible=true;mode="appr";mt=0;msg("Hedef: "+P.n+". Atmosfere yaklaşılıyor…")}
 $("hlp").textContent="Yap: topla / mekik · Saldır · Üret: gezegen aleti · Ye · İç: su kökü";
-window.startSpace=function(n){launch=null;over=1;PS.on=1;G.space=1;G.pt={};G.pk={};G.x=0;G.z=7.5;G.hp=Math.max(G.hp,70);save();mode="choose";mt=0;pS.visible=false;
- $("oh").textContent="Yıldızlara kaçış";$("ob").style.display="none";
- $("ot").innerHTML=(n?"Sen ve "+n+" arkadaşın mekikle dünyadan kurtuldunuz. ":"Mekikle yalnız kurtuldun. ")+"Güneş patlarken çoktan uzaydaydınız. Yakıt az; önünde üç yabancı yıldız sistemi var. Gezegende hayvanlar, malzemeler ve aletler seni bekliyor. Hangisine inelim?"+PD.map((q,i)=>'<button data-p="'+i+'" style="display:block;width:100%;text-align:left;margin-top:8px">'+q.n+'<br><small>'+q.d+"</small></button>").join("");
- $("ov").style.display="flex";$("ot").onclick=e=>{const b=e.target.closest("button");if(!b)return;$("ov").style.display="none";begin(+b.dataset.p)}};
-if(G.space){$("ob").onclick=()=>{started=true;$("ov").style.display="none";over=1;PS.on=1;G.pt=G.pt||{};G.pk=G.pk||{};begin(G.pid||0,1)}}
+window.startSpace=function(n){launch=null;over=1;PS.on=0;G.space=0;pl.visible=true;flame.visible=false;sh.position.y=0;beam.visible=(G.t>=SHD);$("flash").style.opacity=0;G.hp=Math.max(G.hp,70);save();
+ $("oh").textContent="📡 Yörünge Sinyali Kesildi";
+ $("ot").innerHTML=(n?"Sen ve "+n+" arkadaşın mekikle atmosferin sınırına yükseldiniz. ":"Mekikle gökyüzünün sınırına ulaştın. ")+"<br><br>Fakat üst katmanlarda dünyayı saran gizemli bir zaman perdesi yolu kilitledi. Yıldız haritasından tek bir şifreli mesaj sızıyor:<br><b style='color:#fde68a;display:block;margin-top:8px'>“Oda 5132 ve 5139’un ötesindeki kapı henüz açılmadı... Bir sonraki güncelleme yakında…”</b>";
+ $("ob").style.display="";$("ob").textContent="🌍 Küllerden Dünyasına Dön";
+ $("ov").style.display="flex";
+ $("ob").onclick=()=>{over=0;paused=false;launch=null;PS.on=0;G.space=0;pl.visible=true;flame.visible=false;sh.position.y=0;$("flash").style.opacity=0;$("ov").style.display="none";save();msg("📡 Yörünge mühürlü. Bir sonraki güncelleme yakında…")}};
+if(G.space){G.space=0;save()}
 const o0={doE,attack,doF,drinkM,togCr};
 function nearNode(){let b=null,bd=2.8;nodes.forEach(n=>{if(n.taken)return;const d=Math.hypot(n.x-G.x,n.z-G.z);if(d<bd){bd=d;b=n}});return b}
 doE=()=>{if(!PS.on)return o0.doE();if(mode!=="play"||pp.style.display==="block")return;const b=nearNode();
@@ -1016,7 +1020,7 @@ rd.render=function(s,c){if(s===scene&&!(window.PSX&&PSX.on)){const t=performance
  if(uw){const k=.35+.65*clamp(.5+.8*Math.sin(((G.t%1)*24-6)/24*6.2832),.08,1);s.fog.color.setRGB(.05*k,.3*k,.43*k);s.fog.near=1;s.fog.far=42;if(s.background&&s.background.isColor)s.background.copy(s.fog.color)}}
  return rr(s,c)};
 let t0=performance.now(),pg=null;
-function tick(now){const dt=paused?0:Math.min(.05,(now-t0)/1000);t0=now;try{const world=started&&!over&&!(window.PSX&&PSX.on);if(world&&G.x<-445)G.x=-445;const inS=world&&inSea(G.x,G.z);
+function tick(now){const dt=paused?0:Math.min(.05,(now-t0)/1000);t0=now;try{const world=started&&!over&&!(window.PSX&&PSX.on);if(world&&G.x<-445)G.x=-445;const inS=world&&inSea(G.x,G.z)&&!(window.CANO&&CANO.on());
  if(inS){const by=bedY(G.x,G.z);SW.by=by;if(pg&&!window.DRV){G.x=pg[0]+(G.x-pg[0])*.5;G.z=pg[1]+(G.z-pg[1])*.5}
   const was=SW.on;SW.wade=-by<1.1;SW.on=!SW.wade;const suit=G.cl.dalgic||G.cl.dalgic2,mx=(G.cl.dalgic2?180:G.cl.dalgic?90:30)+4*skL("dalis")+(skL("dalis")>=3&&skL("balik")>=3?10:0);
   if(SW.on){if(!was){SW.o2=mx;if(!SW.h1){SW.h1=1;msg("Yüzüyorsun! ▲: yüksel · ▼: dal. Nefesin 30 saniye; dalgıç kostümü daha uzun kalmanı sağlar (C menüsü).")}}
@@ -1526,7 +1530,7 @@ let upAt=0;const up=document.createElement("div");up.className="pn pop";up.style
 const upClose=()=>{up.style.display="none";if(!paused)$("bk").style.display="none"};
 function uzayOpen(){if(!G.tools.uzayAraci||!started||over||paused||launch||boom||NT()||G.onShip||window.DRV||!okk())return;
  if(up.style.display==="block")return upClose();closeP();
- up.innerHTML='<h3>🚀 Uzay Aracı & Robot Ekibi<button class="xb" data-a="x" style="width:30px;min-height:30px;padding:0;margin:0;text-align:center">✕</button></h3><div style="font-size:14px;line-height:1.45;margin-bottom:10px">Kendi yaptığın uzay aracıyla Dünya’dan kaçmaya hazır mısın?<br><b>Dünya’ya geri dönüş yok.</b></div><button data-a="go">🚀 Roketi Fırlat</button><button data-a="call_bot" style="background:#0f766e;color:#f0fdfa;border-color:#2dd4bf">🤖 Robot Ekibini Çağır (+Parça & Destek)</button><button data-a="x">Henüz değil</button>';
+ up.innerHTML='<h3>🚀 Uzay Aracı & Robot Ekibi<button class="xb" data-a="x" style="width:30px;min-height:30px;padding:0;margin:0;text-align:center">✕</button></h3><div style="font-size:14px;line-height:1.45;margin-bottom:10px">Yörünge sensörleri atmosferin ötesinde bilinmeyen bir zaman perdesi tespit etti.<br><b style="color:#fde68a">Uzay yolculuğu şu an kilitli — yine de motorları ateşleyip sinyali tarayabilirsin.</b></div><button data-a="go">🚀 Yörüngeyi Dene</button><button data-a="call_bot" style="background:#0f766e;color:#f0fdfa;border-color:#2dd4bf">🤖 Robot Ekibini Çağır (+Parça & Destek)</button><button data-a="x">Henüz değil</button>';
  up.style.display="block";$("bk").style.display="block";upAt=performance.now()}
 up.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const a=b.dataset.a;upClose();
  if(a==="go"&&okk()&&!launch&&!boom){SH.x=G.x+9;SH.z=G.z+9;sh.position.set(SH.x,0,SH.z);sh.visible=true;launch={t:0,n:boardNpc()};pl.visible=false;flame.visible=true;$("fade").style.opacity=0;closeP();msg("🚀 Uzay aracının motorları ateşlendi!");}
@@ -2265,10 +2269,9 @@ render3=function(dt){
 
 <script>
 (()=>{
-const ob=$("ob"),chr=$("chr");G.dis=G.dis||{};
+G.dis=G.dis||{};
+if(!G.sex)G.sex="e";if(!G.diff)G.diff="n";
 const applySex=()=>{if(G.sex==="k"){mSh.color.set(0xa04a78);mHr.color.set(0x5a3320)}};applySex();
-if(G.name)chr.style.display="none";
-ob.addEventListener("click",()=>{if(chr.style.display!=="none"&&!G.name){G.name=($("pnm").value||"Gezgin").trim().slice(0,14);G.sex=$("psx").value;G.diff=$("pdf").value;applySex();chr.style.display="none";setTimeout(()=>msg("Merhaba "+G.name+"! 90 günün var. Hayatta kal."),1500)}},true);
 const nm=document.createElement("div");nm.style.margin="4px 0";$("pmInfo").appendChild(nm);
 const sb=document.createElement("div");sb.style.cssText="margin:4px 0;color:#ff9a8a";$("tm").appendChild(sb);
 /* yeni malzemeler */
@@ -3045,13 +3048,14 @@ function mapHtml(){
  if(Object.keys(NP.done).length>=NPL)h+='<button data-a="fin">🌌 Büyük Komutan’ın çağrısı<small>Altı mühür tamam · final</small></button>';return h+'<button data-a="log">📖 Keşif günlüğü<small>Bulduğun odunlar, canlılar, bitkiler</small></button>'}
 function logHtml(){const w=Object.keys(WOODS).map(k=>(NP.fw[WOODS[k].it]?"✔ ":"▫ ")+WOODS[k].nm),c=Object.keys(CRD).filter(k=>!/^c[vb]\d/.test(k)).map(k=>(NP.fc[k]?"✔ ":"▫ ")+CRD[k].n);
  return '<h3>📖 Keşif günlüğü'+xb+'</h3><div style="font-size:13px;line-height:1.5"><b>Odun türleri ('+Object.keys(NP.fw).length+'/'+w.length+')</b><br>'+w.join(" · ")+'<br><br><b>Yakalanan canlılar ('+Object.keys(NP.fc).length+'/'+c.length+')</b><br>'+c.join(" · ")+'</div><button data-a="map">← Yıldız haritası</button>'}
-function openMap(){if(!started||over||launch||boom||(window.PSX&&PSX.on))return;closeP();ppShow(mapHtml())}
+function openMap(){if(!started||over||launch||boom||(window.PSX&&PSX.on))return;closeP();ppShow('<h3>📡 Yıldız Haritası Kilitli'+xb+'</h3><div style="font-size:14px;line-height:1.5;margin-bottom:10px;color:#e2e8f0">Atmosferin ötesindeki yıldız koordinatları bilinmeyen bir frekansla mühürlenmiş.<br><b style="color:#fde68a;display:block;margin-top:8px">Bir sonraki güncelleme yakında…</b></div><button data-a="x">🌍 Dünyada Kal</button>')}
 pp.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.disabled)return;const a=b.dataset.a;
- if(a==="x")ppClose();else if(a==="go"){ppClose();travel(+b.dataset.p)}else if(a==="home"){ppClose();goHome()}else if(a==="log")pp.innerHTML=logHtml();else if(a==="map")pp.innerHTML=mapHtml();else if(a==="fin"){ppClose();window.FINALE&&FINALE.start()}});
+ if(a==="x")ppClose();else if(a==="go"){ppClose();msg("📡 Yörünge kilidi kapalı: Bir sonraki güncelleme yakında…")}else if(a==="home"){ppClose();goHome()}else if(a==="log")pp.innerHTML=logHtml();else if(a==="map")openMap();else if(a==="fin"){ppClose();msg("🌌 Gizemli sinyal yaklaşıyor: Bir sonraki güncelleme yakında…")}});
 $("bk").addEventListener("click",()=>{if(pp.style.display==="block"&&performance.now()-ppAt>900)ppClose()});
 /* ---------- yolculuk ---------- */
 function travel(pid){
- if(NP.busy)return;const P=PLN[pid];
+ msg("📡 Uzay geçişi şu an gizemli bir perdeyle mühürlü... Bir sonraki güncelleme yakında!");
+ return;
  if(G.tst&&G.tst.ph===1)return msg("Uzaylı testi sürerken başka gezegene gidemezsin.");
  if(window.DRV)return msg("Önce araçtan in.");
  if(window.UFOX&&UFOX())return msg("Uzaylılar saldırıyor, şimdi gidemezsin!");
@@ -3079,11 +3083,11 @@ function finish(pid){
 setInterval(()=>{try{if(onPl()&&!NP.fin&&!NP.busy&&okk()&&G.t>=PLN[NP.cur].days)finish(NP.cur)}catch(e){console.error(e)}},500);
 
 
-/* ---------- Dünya patlayınca gezegen seçeneği ---------- */
-function escapeTo(pid){over=0;boom=0;launch=null;$("flash").style.opacity=0;$("ov").style.display="none";NP.lost=1;G.t=.29;msg("☄️ Dünya yok oldu… uzaylılar seni son anda ışınladı.");travel(pid)}
+/* ---------- Dünya patlayınca gizemli sinyal ---------- */
+function escapeTo(){over=0;boom=0;launch=null;$("flash").style.opacity=0;$("ov").style.display="none";G.t=110;G.hp=100;G.food=Math.max(G.food,65);G.water=Math.max(G.water,65);save();msg("📡 Gizemli bir yankı zamanı 110. güne sardı… Bir sonraki güncelleme yakında!")}
 function escapeBtns(){const ob=$("ob"),par=ob.parentNode;let box=$("pnEsc");if(box)box.remove();box=document.createElement("div");box.id="pnEsc";box.style.cssText="margin-top:14px;display:flex;flex-direction:column;gap:8px;align-items:center";
- const t=document.createElement("div");t.style.cssText="font-size:14px;max-width:340px";t.textContent="👽 Son anda uzaylılar seni ışınlamayı teklif ediyor. Bir gezegen seç:";box.appendChild(t);
- PLN.forEach((P,i)=>{if(P.t!==1)return;const b=document.createElement("button");b.className=ob.className;b.textContent="🪐 "+P.n+" · 1 gün = "+P.dl+" sn · "+P.days+" gün";b.onclick=()=>escapeTo(i);box.appendChild(b)});par.appendChild(box)}
+ const t=document.createElement("div");t.style.cssText="font-size:14px;max-width:340px;color:#fde68a";t.textContent="📡 Uzay kapıları kapalı ama bilinmeyen bir sinyal seni zamanda geri çağırıyor... Bir sonraki güncelleme yakında!";box.appendChild(t);
+ const b=document.createElement("button");b.className=ob.className;b.textContent="⏳ Bilinmeyen Sinyale Tutun (110. Güne Dön)";b.onclick=()=>escapeTo();box.appendChild(b);par.appendChild(box)}
 const se0=showEnd;showEnd=function(t,x){se0(t,x);try{if(t==="Güneş patladı")escapeBtns();else{const b=$("pnEsc");if(b)b.remove()}}catch(e){console.error(e)}};
 /* ---------- gezegen bölgelerini üret ---------- */
 const bC9=buildChunk;buildChunk=function(cx,cz){const c=bC9(cx,cz);try{if(cz*CS>=2400&&pidAtX(cx*CS+CS/2)>=0)plChunk(c,pidAtX(cx*CS+CS/2))}catch(e){console.error(e)}return c};
@@ -4109,8 +4113,9 @@ function actSnd(a,c){const ty=String(c&&c.type||""),tl=a.tool,d=a.d||.9,rep=(fn,
 const r3=render3;render3=function(dt){
  try{dtA=dtA*.95+Math.min(dt||.016,.2)*.05;LITE=dtA>.042?1:0;if(ctx&&started&&!over&&!paused){
   if(lx!=null){const d=Math.hypot(G.x-lx,G.z-lz);if(d<3&&dt>0){const sp=d/dt;curSp=sp;
-   if(sp>.8){stride+=d;const ride=G.ex&&G.ex.ride,sw=window.seaIn&&seaIn(G.x,G.z),boat=inArch()&&window.exBoat&&exBoat();
+   if(sp>.8){stride+=d;const ride=G.ex&&G.ex.ride,canoe=window.CANO&&CANO.on(),sw=window.seaIn&&seaIn(G.x,G.z),boat=inArch()&&window.exBoat&&exBoat();
     if(ride){if(stride>2.2){stride=0;if(ready())hoof()}}
+    else if(canoe){padT-=dt;if(padT<=0){padT=.62;if(ready())paddle()}}
     else if(boat){padT-=dt;if(padT<=0){padT=.8;if(ready())creak()}}
     else if(sw){if(stride>2.4){stride=0;if(ready())paddle()}}
     else if(stride>(sp>6?2.3:1.7)){stride=0;if(ready())step(surf())}}}}
@@ -4419,13 +4424,13 @@ const dB=doE;doE=function(){
 G.mk=G.mk||[];let sel=0;
 const dirs=["K","KD","D","GD","G","GB","B","KB"];
 const cmp=document.createElement("div");cmp.id="k3dCmp";cmp.style.cssText="position:fixed;left:50%;top:54px;transform:translateX(-50%);z-index:6;font:12px/1.3 sans-serif;color:#fff;background:rgba(0,0,0,.5);padding:3px 10px;border-radius:12px;white-space:nowrap;display:none;cursor:pointer;user-select:none";document.body.appendChild(cmp);
-const targets=()=>{const t=[];G.mk.forEach(m=>t.push({n:"📍 "+m.n,x:m.x,z:m.z}));t.push({n:"🚀 Mekik",x:SH.x,z:SH.z});
+const targets=()=>{const t=[];G.mk.forEach(m=>t.push({n:"📍 "+m.n,x:m.x,z:m.z}));if(typeof sh!=="undefined"&&sh.visible&&shSeen&&G.t>=SHD)t.push({n:"🚀 Mekik",x:SH.x,z:SH.z});
  if(G.boat)t.push({n:"⛵ Teknen",x:G.boat.x,z:G.boat.z});
  const rp=(G.sea&&G.sea.rp)||{};Object.keys(rp).forEach((k,i)=>t.push({n:"⛴️ Gemi "+(i+1),x:rp[k].x,z:rp[k].z}));
  built.filter(e=>e.type==="ev"||e.type==="celikev").forEach((e,i)=>t.push({n:"🏠 Ev "+(i+1),x:e.x,z:e.z}));return t};
 const mb=document.createElement("button");mb.innerHTML="📍<br>İşaret";mb.style.display="none";$("btns").appendChild(mb);
 setInterval(()=>{try{const on=H("pusula")>0&&started&&!over&&!(window.PSX&&PSX.on)&&!G.onShip&&G.z<2300&&G.x<40000;
- cmp.style.display=on?"block":"none";mb.style.display=on?"":"none";if(!on)return;
+ cmp.style.display="none";mb.style.display=on?"":"none";if(!on)return;
  const hd=(((-yaw*180/Math.PI)%360)+360)%360,t=targets();if(sel>=t.length)sel=0;
  let s="🧭 "+dirs[Math.round(hd/45)%8]+" "+Math.round(hd)+"°";const q=t[sel];
  if(q){const vx=q.x-G.x,vz=q.z-G.z,d=Math.hypot(vx,vz),fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw),a=Math.atan2(vx*rx+vz*rz,vx*fx+vz*fz);
@@ -4589,7 +4594,7 @@ const bike=new THREE.Group();{const m=lam(0x3a3a3e),r=lam(0xc03a30);
  bike.add(fr,st,hb,sd)}bike.visible=false;scene.add(bike);
 const k0=window.kzkF;window.kzkF=()=>(k0?k0():1)*(BK.on?1.55:1);
 const bb=document.createElement("button");bb.innerHTML="🚲<br>Bisiklet";bb.style.display="none";$("btns").appendChild(bb);
-const canBike=()=>{try{return !(window.DRV||sleeping||launch||G.onShip||(G.ex&&G.ex.ride)||(window.seaIn&&seaIn(G.x,G.z))||G.z>2300||inHouse()||inBld())}catch(e){return false}};
+const canBike=()=>{try{return !(window.DRV||sleeping||launch||G.onShip||(G.ex&&G.ex.ride)||(window.CANO&&CANO.on())||(window.seaIn&&seaIn(G.x,G.z))||G.z>2300||inHouse()||inBld())}catch(e){return false}};
 bb.addEventListener("pointerdown",e=>{e.stopPropagation();if(!okk())return;
  if(BK.on){BK.on=0;msg("🚲 Bisikletten indin.");return}
  if(!(H("bisiklet")>0))return msg("Bisikletin yok (masa yanında Üret menüsünden yapabilirsin).");
@@ -5716,70 +5721,297 @@ let T=0;const r8=render3;render3=function(dt){try{if(!paused){T+=dt;birdTick(dt,
 </script>
 
 <script>
-/* ===== Ulaşım 1: Kano 🛶 (göl ve havuzlarda) ===== */
+/* ===== Ulaşım 1: Kano 🛶 (nehir, göl, deniz ve adalarda kürek çek) ===== */
 (()=>{
 IT.kano="Kano 🛶";
-REC.push({id:"kano",n:"Kano 🛶 (14 odun, 6 lif · göl ve havuzda kürek çek)",c:{odun:14,lif:6},t:"i",o:{kano:1}});
+REC.push({id:"kano",n:"Kano 🛶 (14 odun, 6 lif · nehir, göl ve denizde kürek çek)",c:{odun:14,lif:6},t:"i",o:{kano:1}});
 const winter=()=>Math.floor(Math.max(0,G.t)/12)%4===3;
-const CN={on:0,w:null,h:0,lx:null,lz:null,sp:0,t:0,wade:0};
-const okState=()=>started&&!over&&!paused&&!launch&&!(window.PSX&&PSX.on)&&!G.onShip&&!(G.np&&G.np.cur!=null)&&G.z<2300;
+const CN={on:0,h:0,vx:0,vz:0,sp:0,roll:0,t:0,padPh:0,paddling:0,lx:null,lz:null,wade:0,posed:0};
+const okState=()=>started&&!over&&!paused&&!launch&&!window.DRV&&!G.onShip&&!(window.PSX&&PSX.on)&&!(G.np&&G.np.cur!=null)&&G.z<2300;
+const inSeaBox=(x,z)=>x>-445&&x<-191.2&&Math.abs(z)<190.5&&!(window.ISL&&ISL.hit(x,z,0.95))&&!(window.SEA_LAND&&SEA_LAND(x,z));
+const inArchArea=()=>{try{return typeof inArch==="function"&&inArch()}catch(e){return false}};
 function waters(min){const a=[];chunks.forEach(c=>c.items.forEach(e=>{if(e.type==="water"&&!e.rv&&!e.taken&&e.rr>=min)a.push(e)}));return a}
-function nearWater(edge){let b=null,bd=edge;waters(4.5).forEach(e=>{const d=Math.hypot(e.x-G.x,e.z-G.z)-e.rr;if(d<bd){bd=d;b=e}});return b}
+function nearWater(edge){let b=null,bd=edge;waters(3.5).forEach(e=>{const d=Math.hypot(e.x-G.x,e.z-G.z)-e.rr;if(d<bd){bd=d;b=e}});return b}
 const inLake=()=>winter()?null:waters(7).find(e=>Math.hypot(e.x-G.x,e.z-G.z)<e.rr-.4);
 
-/* ---------- model ---------- */
-const GS=new THREE.SphereGeometry(1,12,8),GB=new THREE.BoxGeometry(1,1,1),GC=new THREE.CylinderGeometry(1,1,1,8);
+function riverHit(x,z,pad=0.35){
+ if(!window.RIV)return null;
+ if(RIV.allNear){const L=RIV.allNear(x,z,pad);return L.length?L[0]:null}
+ return RIV.near(x,z,pad);
+}
+function waterAt(x,z,ignoreWinter=false){
+ if(inArchArea()){
+  try{
+   const lim=typeof AH==="number"?AH:650,ax=typeof AX==="number"?AX:0,az=typeof AZ==="number"?AZ:0;
+   if(Math.abs(x-ax)>lim-2||Math.abs(z-az)>lim-2)return false;
+   return typeof iH==="function"?iH(x,z)<0.35:true;
+  }catch(e){return false}
+ }
+ if(inSeaBox(x,z))return true;
+ if(!ignoreWinter&&winter())return false;
+ if(riverHit(x,z,0.35))return true;
+ return waters(3.5).some(e=>Math.hypot(e.x-x,e.z-z)<e.rr+0.25);
+}
+function findBoardSpot(){
+ if(waterAt(G.x,G.z,false))return{x:G.x,z:G.z,kind:inSeaBox(G.x,G.z)?"sea":inArchArea()?"arch":riverHit(G.x,G.z,0.5)?"riv":"lake"};
+ if(G.x>=-198&&G.x<=-185&&Math.abs(G.z)<191){
+  const tx=-194.0,tz=clamp(G.z,-188,188);
+  if(waterAt(tx,tz,true))return{x:tx,z:tz,kind:"sea",h:-Math.PI/2};
+ }
+ if(!winter()){
+  const rv=window.RIV&&RIV.near(G.x,G.z,5.5);
+  if(rv){
+   const sg=Math.sign(rv.lat||1)||1,off=Math.max(0,rv.w/2-1.35);
+   const fx=-Math.sin(yaw),fz=-Math.cos(yaw);
+   const dot=fx*rv.tx+fz*rv.tz;
+   return{x:rv.cx+rv.nx*sg*off,z:rv.cz+rv.nz*sg*off,kind:"riv",h:Math.atan2(dot>=0?rv.tx:-rv.tx,dot>=0?rv.tz:-rv.tz)};
+  }
+  const w=nearWater(5.5);
+  if(w){
+   const dx=G.x-w.x,dz=G.z-w.z,d=Math.hypot(dx,dz)||1,r=Math.max(.8,w.rr-1.4);
+   return{x:w.x+dx/d*r,z:w.z+dz/d*r,kind:"lake",h:Math.atan2(-dx,-dz)};
+  }
+ }
+ for(const rad of[2.4,4.2,5.6]){
+  for(let i=0;i<12;i++){
+   const th=i/12*Math.PI*2,tx=G.x+Math.cos(th)*rad,tz=G.z+Math.sin(th)*rad;
+   if(waterAt(tx,tz,false))return{x:tx,z:tz,kind:inSeaBox(tx,tz)?"sea":inArchArea()?"arch":"water",h:Math.atan2(tx-G.x,tz-G.z)};
+  }
+ }
+ return null;
+}
+
+/* ---------- model (oturaklı ahşap kano + çift kürek + su izi) ---------- */
+const GS=new THREE.SphereGeometry(1,14,10),GB=new THREE.BoxGeometry(1,1,1),GC=new THREE.CylinderGeometry(1,1,1,8),GK=new THREE.ConeGeometry(1,1,8);
 const mt=c=>new THREE.MeshLambertMaterial({color:c});
 const KANO=new THREE.Group(),body=new THREE.Group();KANO.add(body);
 const mk0=(g,m,x,y,z,sx,sy,sz)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);return o};
-body.add(mk0(GS,mt(0xb5733a),0,.05,0,.5,.2,1.5),mk0(GS,mt(0x6a4426),0,.16,0,.36,.1,1.28),mk0(GB,mt(0x8a5a2a),0,.2,0,.7,.04,.14),mk0(GB,mt(0x8a5a2a),0,.2,.55,.7,.04,.14),mk0(GB,mt(0x8a5a2a),0,.2,-.55,.7,.04,.14));
-const pad=new THREE.Group();pad.position.set(.1,.5,.15);pad.add(mk0(GC,mt(0x7a5a30),0,0,0,.025,1.5,.025),mk0(GB,mt(0xd0a060),0,-.8,0,.18,.4,.03),mk0(GB,mt(0xd0a060),0,.8,0,.18,.4,.03));body.add(pad);
+const hullM=mt(0xb5733a),darkHullM=mt(0x5a381e),seatM=mt(0x8a5a2a),trimM=mt(0x6e4422);
+body.add(
+ mk0(GS,hullM,0,.06,0,.62,.24,1.75),
+ mk0(GS,darkHullM,0,.17,0,.48,.14,1.52),
+ mk0(GB,seatM,0,.22,0,.84,.045,.22),
+ mk0(GB,seatM,0,.22,.62,.68,.04,.16),
+ mk0(GB,seatM,0,.22,-.62,.68,.04,.16),
+ mk0(GK,trimM,0,.26,1.66,.12,.22,.26),
+ mk0(GK,trimM,0,.26,-1.66,.12,.22,.26)
+);
+const bowTip=body.children[body.children.length-2];bowTip.rotation.x=Math.PI/2;
+const sternTip=body.children[body.children.length-1];sternTip.rotation.x=-Math.PI/2;
+/* çift taraflı kürek: X ekseninde yatay, sağ ve sol kürek palaları */
+const pad=new THREE.Group();pad.position.set(0,.56,.42);
+const shaft=mk0(GC,mt(0x7a5a30),0,0,0,.024,1.88,.024);shaft.rotation.z=Math.PI/2;
+const blL=mk0(GB,mt(0xd0a060),-.96,0,0,.38,.18,.03);blL.rotation.x=.35;
+const blR=mk0(GB,mt(0xd0a060),.96,0,0,.38,.18,.03);blR.rotation.x=-.35;
+pad.add(shaft,blL,blR);body.add(pad);
+/* su dalga izi */
+const wkM=new THREE.MeshBasicMaterial({color:0xdff4ff,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide});
+const wakeL=mk0(GB,wkM,-.34,-.02,-1.35,.14,.02,1.3),wakeR=mk0(GB,wkM,.34,-.02,-1.35,.14,.02,1.3);
+wakeL.rotation.y=.22;wakeR.rotation.y=-.22;body.add(wakeL,wakeR);
 KANO.visible=false;scene.add(KANO);
+
+function resetPose(){
+ CN.posed=0;
+ try{
+  legL.rotation.set(0,0,0);legR.rotation.set(0,0,0);
+  armL.rotation.set(0,0,0);armR.rotation.set(0,0,0);
+  tor.rotation.set(0,0,0);
+  pl.rotation.x=0;pl.rotation.z=0;
+ }catch(e){}
+}
 
 /* ---------- bin / in ---------- */
 function toggle(){
  if(!okState())return msg("Burada kano kullanılamaz.");
  if(CN.on)return dismount("Kanodan indin.");
  if(!H("kano"))return msg("Kano yok: Üret menüsünden yap (14 odun, 6 lif).");
- if(winter())return msg("❄️ Göl buz tuttu; kış boyunca kano kullanamazsın. Buzun üstünde yürüyebilirsin.");
- const w=nearWater(4),rv=window.RIV&&RIV.near(G.x,G.z,3.5);
- if(!w&&!rv)return msg("Kanoya binmek için bir göl, büyükçe bir havuz ya da nehir kıyısına yaklaş.");
- if(w&&(!rv||Math.hypot(w.x-G.x,w.z-G.z)-w.rr<rv.d)){const dx=G.x-w.x,dz=G.z-w.z,d=Math.hypot(dx,dz)||1,r=Math.max(1.8,w.rr-1.6);
-  G.x=w.x+dx/d*r;G.z=w.z+dz/d*r;CN.on=1;CN.w=w;CN.h=Math.atan2(-dx,-dz)}
- else{CN.on=1;CN.w={rv:1};G.x=rv.cx+rv.nx*Math.sign(rv.lat||1)*Math.max(0,rv.w/2-1.4);G.z=rv.cz+rv.nz*Math.sign(rv.lat||1)*Math.max(0,rv.w/2-1.4);CN.h=Math.atan2(rv.tx,rv.tz)}
- CN.lx=null;CN.sp=0;CN.t=0;KANO.visible=true;
- msg("🛶 Kanoya bindin! Yürüme tuşlarıyla kürek çekersin; 1.5 kat hızlısın. Balık tutabilir, su içebilirsin. İnmek için Yap menüsü → 🛶 Kano.")}
-function dismount(m){if(!CN.on)return;const w=CN.w;CN.on=0;KANO.visible=false;if(w&&w.rv){const q=window.RIV&&RIV.near(G.x,G.z,6);if(q){const sg=Math.sign(q.lat||1),off=q.w/2+1.8;G.x=q.cx+q.nx*sg*off;G.z=q.cz+q.nz*sg*off}}else if(w&&chunks.size){const dx=G.x-w.x,dz=G.z-w.z,d=Math.hypot(dx,dz)||1;G.x=w.x+dx/d*(w.rr+1.8);G.z=w.z+dz/d*(w.rr+1.8)}CN.w=null;if(m)msg(m)}
-window.CANO={toggle,on:()=>CN.on};
+ const sp=findBoardSpot();
+ if(!sp){
+  if(winter())return msg("❄️ Nehir ve göller buz tuttu; kışın kanoya yalnızca deniz kıyısından binebilirsin.");
+  return msg("Kanoya binmek için bir nehir, göl ya da deniz kıyısına yaklaş.");
+ }
+ if(G.ex&&G.ex.ride&&typeof toggleMount==="function")try{toggleMount()}catch(e){}
+ if(window.SW){SW.on=0;SW.wade=0;SW.sy=0}
+ G.x=sp.x;G.z=sp.z;
+ CN.on=1;CN.vx=0;CN.vz=0;CN.sp=0;CN.roll=0;CN.t=0;CN.padPh=0;CN.paddling=0;
+ CN.h=sp.h!=null?sp.h:ang;
+ ang=CN.h;pl.rotation.y=CN.h;
+ KANO.visible=true;KANO.position.set(G.x,.1,G.z);KANO.rotation.set(0,CN.h,0);
+ msg("🛶 Kanoya bindin! Yön tuşları / joystick ile akıntıya karşı bile rahatça kürek çekip gezebilirsin. İnmek için [K] veya ⋯ Daha → Kano.");
+}
+function dismount(m){
+ if(!CN.on)return;
+ CN.on=0;CN.vx=0;CN.vz=0;CN.sp=0;CN.roll=0;CN.paddling=0;
+ KANO.visible=false;resetPose();
+ /* En yakın kuru kıyıya yumuşakça çık */
+ const q=window.RIV&&RIV.near(G.x,G.z,7);
+ if(q){
+  const sg=Math.sign(q.lat||1)||1,off=q.w/2+1.6,tx=q.cx+q.nx*sg*off,tz=q.cz+q.nz*sg*off;
+  if(!waterAt(tx,tz,true)){G.x=tx;G.z=tz}
+ }else if(G.x>-202&&G.x<=-190&&Math.abs(G.z)<191&&!waterAt(-189.8,G.z,true)){
+  G.x=-189.8;
+ }else{
+  const w=nearWater(7);
+  if(w){
+   const dx=G.x-w.x,dz=G.z-w.z,d=Math.hypot(dx,dz)||1,tx=w.x+dx/d*(w.rr+1.6),tz=w.z+dz/d*(w.rr+1.6);
+   if(!waterAt(tx,tz,true)){G.x=tx;G.z=tz}
+  }else{
+   let landed=false;
+   for(const rad of[1.8,3.2,4.8])if(!landed)for(let i=0;i<12;i++){
+    const a=i/12*Math.PI*2,tx=G.x+Math.cos(a)*rad,tz=G.z+Math.sin(a)*rad;
+    if(!waterAt(tx,tz,true)){G.x=tx;G.z=tz;landed=true;break}
+   }
+  }
+ }
+ if(m)msg(m);
+}
+window.CANO={toggle,dismount,on:()=>CN.on,nearWaterSpot:findBoardSpot};
 
-/* ---------- hareket ---------- */
+/* hızlı HUD düğmesi (#more içinde otomatik düzenlenir) + K kısayolu */
+const cb=document.createElement("button");cb.innerHTML="🛶<br>Kano";cb.style.display="none";$("btns").appendChild(cb);
+cb.addEventListener("pointerdown",e=>{e.stopPropagation();toggle()});
+addEventListener("keydown",e=>{
+ if(e.key&&e.key.toLowerCase()==="k"&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+  if(e.target&&/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+  if(okState()&&(CN.on||H("kano")>0))toggle();
+ }
+});
+setInterval(()=>{try{
+ const show=started&&!over&&H("kano")>0&&okState();
+ cb.style.display=show?"":"none";
+ if(show)cb.innerHTML=CN.on?"🛶<br>İn":"🛶<br>Kano";
+ if(okState()&&!window.DRV){
+  const p=$("pr");
+  if(CN.on&&p&&!p.textContent)p.textContent="🛶 Kanodasın · Kürek çek · İnmek için [K] veya ⋯ Daha → Kano";
+  else if(!CN.on&&H("kano")>0&&p&&!p.textContent&&findBoardSpot())p.textContent="🛶 [K] / ⋯ Daha → Kano: Kanoya bin";
+ }
+}catch(e){}},250);
+
+/* ---------- hareket (akıntıya karşı koyabilen yumuşak kano fiziği) ---------- */
 const r3=render3;render3=function(dt){
  try{
   if(CN.on){
-   const w=CN.w,riv=w&&w.rv,rq=riv&&window.RIV?RIV.near(G.x,G.z,5):null,still=riv?!!rq:(w&&Array.from(chunks.values()).some(c=>c.items.indexOf(w)>=0));
-   if(!okState()||!still||sleeping||winter()||(!riv&&Math.hypot(G.x-w.x,G.z-w.z)>w.rr+4)){CN.on=0;KANO.visible=false;CN.w=null;if(winter())msg("❄️ Göl buz tuttu, kanodan indin.")}
-   else{
-    if(CN.lx!=null){const dx=G.x-CN.lx,dz=G.z-CN.lz,d=Math.hypot(dx,dz);if(d>.001&&d<2.5){const f=Math.min(.5,.9/d);G.x+=dx*f;G.z+=dz*f}}
-    if(riv){const c2=RIV.clamp(G.x,G.z,.85);G.x=c2[0];G.z=c2[1];const f=RIV.flowAt(G.x,G.z);G.x+=f[0]*1.1*dt;G.z+=f[1]*1.1*dt}else{const ex=G.x-w.x,ez=G.z-w.z,ed=Math.hypot(ex,ez),lim=w.rr-.8;if(ed>lim){G.x=w.x+ex/ed*lim;G.z=w.z+ez/ed*lim}}
-    const mdx=G.x-(CN.lx==null?G.x:CN.lx),mdz=G.z-(CN.lz==null?G.z:CN.lz),sp=Math.hypot(mdx,mdz);
-    if(sp>.004){let a=Math.atan2(mdx,mdz)-CN.h;a=Math.atan2(Math.sin(a),Math.cos(a));CN.h+=a*Math.min(1,dt*5)}
-    CN.sp+=(sp/Math.max(dt,.001)-CN.sp)*.1;CN.lx=G.x;CN.lz=G.z;CN.t+=dt;
-    if(CN.sp>1&&Math.floor(CN.t*.9)!==Math.floor((CN.t-dt)*.9)&&window.SNDX&&SNDX.splash)SNDX.splash()}}
-  else if(okState()){
-   /* kanosuz göle girmek: bacaklarına kadar su, yavaşlarsın */
-   const lk=window.DRV?null:inLake();
-   if(lk){if(CN.lx!=null){const dx=G.x-CN.lx,dz=G.z-CN.lz,d=Math.hypot(dx,dz);if(d>.001&&d<2.5){G.x=CN.lx+dx*.58;G.z=CN.lz+dz*.58}}
-    if(!CN.wade){CN.wade=1;msg("💧 Göl suyunda yürümek seni yavaşlatır. Kano ile hızlı geçersin.")}}else CN.wade=0;
-   CN.lx=G.x;CN.lz=G.z}
-  else{CN.lx=null}
+   if(!okState()||sleeping){dismount();return r3(dt)}
+   if(winter()&&!inSeaBox(G.x,G.z)&&!inArchArea()){dismount("❄️ Sular buz tuttu, kanodan indin.");return r3(dt)}
+   if(window.SW){SW.on=0;SW.wade=0;SW.sy=0}
+
+   const fx=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-(typeof jz!=="undefined"?jz:0);
+   const sx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+(typeof jx!=="undefined"?jx:0);
+   const il=Math.hypot(fx,sx),paddling=il>0.1&&!act;
+   CN.paddling=paddling?1:0;
+
+   if(paddling){
+    if(typeof fishing!=="undefined"&&fishing){fishing=null;msg("Oltayı topladın.")}
+    const nfx=il>1?fx/il:fx,nsx=il>1?sx/il:sx;
+    const mx=-Math.sin(yaw)*nfx+Math.cos(yaw)*nsx,mz=-Math.cos(yaw)*nfx-Math.sin(yaw)*nsx;
+    const run=typeof runOn==="function"&&runOn();
+    const topSpd=(run?13.8:10.5)*(G.cl&&G.cl.bot?1.06:1);
+    const acc=Math.min(1,dt*6.8);
+    CN.vx+=(mx*topSpd-CN.vx)*acc;
+    CN.vz+=(mz*topSpd-CN.vz)*acc;
+    const tgtH=Math.atan2(mx,mz);
+    let dh=tgtH-CN.h;dh=Math.atan2(Math.sin(dh),Math.cos(dh));
+    CN.h+=dh*Math.min(1,dt*7.2);
+    const tgtRoll=clamp(-dh*0.22,-0.13,0.13);
+    CN.roll+=(tgtRoll-CN.roll)*Math.min(1,dt*8);
+   }else{
+    const drag=Math.exp(-2.5*dt);
+    CN.vx*=drag;CN.vz*=drag;
+    CN.roll+=(0-CN.roll)*Math.min(1,dt*6);
+   }
+
+   /* Nehir akıntısı: durgun halde hafif sürükler, kürek çekerken akıntıya rahatça karşı koyarsın */
+   const rq=(!inSeaBox(G.x,G.z)&&!inArchArea()&&window.RIV)?RIV.near(G.x,G.z,0.9):null;
+   CN.inRiver=rq?1:0;
+   const curPush=rq?(paddling?0.32:0.95):0;
+   const tvx=CN.vx+(rq?rq.tx*curPush:0);
+   const tvz=CN.vz+(rq?rq.tz*curPush:0);
+
+   const ox=G.x,oz=G.z;
+   let nx=clamp(G.x+tvx*dt,-444.5,40000),nz=G.z+tvz*dt;
+
+   if(waterAt(nx,nz,false)){
+    G.x=nx;G.z=nz;
+   }else{
+    /* Sıfır çarpılma: kıyı eğimine göre teğetsel kayma */
+    let wnx=0,wnz=0;
+    for(let i=0;i<8;i++){const a=i*0.785398,px=nx+Math.cos(a)*0.48,pz=nz+Math.sin(a)*0.48;if(waterAt(px,pz,false)){wnx+=Math.cos(a);wnz+=Math.sin(a)}}
+    const wl=Math.hypot(wnx,wnz);
+    if(wl>0.01){
+     wnx/=wl;wnz/=wl;
+     const vn=CN.vx*wnx+CN.vz*wnz;if(vn<0){CN.vx-=wnx*vn;CN.vz-=wnz*vn}
+     const tvn=tvx*wnx+tvz*wnz;
+     const sx2=tvx-(tvn<0?wnx*tvn:0),sz2=tvz-(tvn<0?wnz*tvn:0);
+     const tx=clamp(G.x+sx2*dt,-444.5,40000),tz=G.z+sz2*dt;
+     if(waterAt(tx,tz,false)){G.x=tx;G.z=tz}
+     else if(waterAt(tx,G.z,false))G.x=tx;
+     else if(waterAt(G.x,tz,false))G.z=tz;
+    }else if(waterAt(nx,G.z,false))G.x=nx;
+    else if(waterAt(G.x,nz,false))G.z=nz;
+
+    /* Eğer kano su sınırının hemen dışına kaymışsa yumuşakça suya çek */
+    if(!waterAt(G.x,G.z,false)){
+     for(const rad of[0.6,1.3,2.2]){
+      let found=false;
+      for(let i=0;i<12;i++){
+       const a=i/12*Math.PI*2,px=G.x+Math.cos(a)*rad,pz=G.z+Math.sin(a)*rad;
+       if(waterAt(px,pz,false)){G.x+=(px-G.x)*Math.min(1,dt*8);G.z+=(pz-G.z)*Math.min(1,dt*8);found=true;break}
+      }
+      if(found)break;
+     }
+    }
+   }
+
+   const mv=Math.hypot(G.x-ox,G.z-oz);
+   const instSp=mv/Math.max(dt,.001);
+   CN.sp+=(instSp-CN.sp)*Math.min(1,dt*10);
+   ang=CN.h;CN.t+=dt;
+   if(paddling)CN.padPh+=dt*(3.8+Math.min(5.5,CN.sp*0.45));
+   if(paddling&&CN.sp>1.2&&Math.floor(CN.t*1.4)!==Math.floor((CN.t-dt)*1.4)&&window.SNDX&&SNDX.splash)SNDX.splash();
+  }else{
+   if(CN.posed)resetPose();
+   if(okState()){
+    /* kanosuz göle girmek: bacaklarına kadar su, yavaşlarsın */
+    const lk=window.DRV?null:inLake();
+    if(lk){if(CN.lx!=null){const dx=G.x-CN.lx,dz=G.z-CN.lz,d=Math.hypot(dx,dz);if(d>.001&&d<2.5){G.x=CN.lx+dx*.58;G.z=CN.lz+dz*.58}}
+     if(!CN.wade){CN.wade=1;msg("💧 Göl suyunda yürümek seni yavaşlatır. Kano ile hızlı geçersin.")}}else CN.wade=0;
+    CN.lx=G.x;CN.lz=G.z}
+   else{CN.lx=null}
+  }
  }catch(e){console.error(e)}
  return r3(dt)};
 
-/* ---------- çizim ---------- */
+/* ---------- çizim (oturarak kürek çekme pozu + dalga izi) ---------- */
 const rr=rd.render;rd.render=function(s,c){
- try{if(s===scene&&CN.on&&KANO.visible){const t=performance.now()/1000,py=pl.position.y,sp=Math.min(1,CN.sp/4);
-  KANO.position.set(G.x,.1+Math.sin(t*1.6)*.03,G.z);KANO.rotation.y=CN.h;KANO.rotation.z=Math.sin(t*1.3)*.03;
-  pad.rotation.z=Math.sin(t*(3+sp*4))*(.2+sp*.5);pad.rotation.x=Math.sin(t*(3+sp*4)+1.5)*.25;pl.position.y=py+.18}}catch(e){}
+ try{
+  if(s===scene&&CN.on&&KANO.visible){
+   const t=performance.now()/1000,spN=Math.min(1,CN.sp/5.5);
+   const bobY=Math.sin(t*2.0)*.028;
+   KANO.position.set(G.x,.10+bobY,G.z);
+   KANO.rotation.set(-Math.min(.07,CN.sp*.005),CN.h,Math.sin(t*1.4)*.02+CN.roll);
+
+   const pPow=CN.paddling?Math.min(1,.45+CN.sp/6):0;
+   const dip=Math.sin(CN.padPh)*.46*pPow;
+   const sweep=Math.cos(CN.padPh)*.32*pPow;
+   pad.position.set(0,.56+Math.abs(Math.cos(CN.padPh))*.04*pPow,.42);
+   pad.rotation.set(.18,sweep,dip);
+
+   wkM.opacity=spN*.42;
+   wakeL.visible=wakeR.visible=spN>.08;
+   const wSc=.4+spN*.9;wakeL.scale.set(.14,.02,1.3*wSc);wakeR.scale.set(.14,.02,1.3*wSc);
+
+   pl.position.y=KANO.position.y-.62;
+   pl.rotation.set(0,CN.h,0);
+   legL.rotation.set(-1.38,.06,-.04);
+   legR.rotation.set(-1.38,-.06,.04);
+   armL.rotation.set(-.96-dip*.55-sweep*.24,.12,.10);
+   armR.rotation.set(-.96+dip*.55+sweep*.24,-.12,-.10);
+   tor.rotation.set(.12+pPow*.08,sweep*.32,-dip*.07);
+   CN.posed=1;
+  }else if(CN.posed&&!CN.on){
+   resetPose();
+  }
+ }catch(e){}
  return rr.call(rd,s,c)};
 })();
 </script>
@@ -5926,8 +6158,12 @@ function near(x,z,edge){let best=null;
  for(const r of RV){const s=r.t==="v"?z:x;if(s<r.lo||s>r.hi)continue;const p=pt(r,s),L=Math.hypot(1,dcen(r,s)),lat=r.t==="v"?(x-p.x)/L:(z-p.z)/L,w=wid(r,s),d=Math.abs(lat)-w/2;
   if(d>edge)continue;if(blocked(p.x,p.z))continue;if(!best||d<best.d){const nx=-p.tz,nz=p.tx;best={r,s,d,lat,w,cx:p.x,cz:p.z,tx:p.tx,tz:p.tz,nx,nz}}}
  return best}
+function allNear(x,z,edge){const out=[];
+ for(const r of RV){const s=r.t==="v"?z:x;if(s<r.lo||s>r.hi)continue;const p=pt(r,s),L=Math.hypot(1,dcen(r,s)),lat=r.t==="v"?(x-p.x)/L:(z-p.z)/L,w=wid(r,s),d=Math.abs(lat)-w/2;
+  if(d>edge)continue;if(blocked(p.x,p.z))continue;const nx=-p.tz,nz=p.tx;out.push({r,s,d,lat,w,cx:p.x,cz:p.z,tx:p.tx,tz:p.tz,nx,nz})}
+ return out}
 const inWater=(x,z)=>{const q=near(x,z,0);return q&&q.d<-.3?q:null};
-window.RIV={near,inWater,winter,pt,wid,
+window.RIV={near,allNear,inWater,winter,pt,wid,
  clamp(x,z,margin){const q=near(x,z,3);if(!q)return[x,z];const lim=q.w/2-margin,l=Math.max(-lim,Math.min(lim,q.lat));return[q.cx+q.nx*l,q.cz+q.nz*l]},
  flowAt(x,z){const q=near(x,z,0);return q&&q.d<0?[q.tx,q.tz]:[0,0]}};
 
@@ -6001,7 +6237,7 @@ const r3=render3;render3=function(dt){
      sTimer-=dt;if(d>.01&&sTimer<=0){sTimer=.6;if(window.SNDX&&SNDX.splash)SNDX.splash()}}else wade=0}
    else wade=0;
    lx=G.x;lz=G.z;
-   const hh=br?br.h:0;bh+=(hh-bh)*Math.min(1,dt*14);if(Math.abs(hh-bh)<.01)bh=hh;
+   const hh=(br&&!canoe)?br.h:0;bh+=(hh-bh)*Math.min(1,dt*14);if(Math.abs(hh-bh)<.01)bh=hh;
    const s=winter();matW.color.setHex(s?0xcfe6f2:0x3a86b8);matW.emissive.setHex(s?0x203038:0x0a2a40);matW.opacity=s?.96:.88;
    if(tex&&!s)tex.offset.x-=dt*.35}
   else{lx=null;bh=0}
@@ -6181,11 +6417,11 @@ function floorAt(x,z,ref){let h=0;org.set(x,ref+.75,z);rc.set(org,dn);
  chunks.forEach(c=>c.items.forEach(e=>{if(e.type==="adock"&&e.o&&Math.abs(e.x-x)<9&&Math.abs(e.z-z)<9)test(e.o)}));
  if(window.__k3dExtraFloor)h=Math.max(h,window.__k3dExtraFloor(x,z,ref));
  return h}
-const ps=pl.position.set.bind(pl.position);pl.position.set=function(x,y,z){return ps(x,y+(window.SW&&SW.on?0:jy),z)};
-const la=cam.lookAt.bind(cam);cam.lookAt=function(x,y,z){if(jy>.01&&typeof x==="number"){const k=jy*.7;cam.position.y+=k;y+=k}return la(x,y,z)};
+const ps=pl.position.set.bind(pl.position);pl.position.set=function(x,y,z){return ps(x,y+(((window.SW&&SW.on)||(window.CANO&&CANO.on()))?0:jy),z)};
+const la=cam.lookAt.bind(cam);cam.lookAt=function(x,y,z){if(jy>.01&&!(window.CANO&&CANO.on())&&typeof x==="number"){const k=jy*.7;cam.position.y+=k;y+=k}return la(x,y,z)};
 const c9=collide;collide=function(){if(air&&jy>.5){const sv=[];try{chunks.forEach(c=>c.items.forEach(e=>{if(e.col&&e.type!=="animal"&&(e.type==="bush"||(e.type==="rock"&&e.col<=1.4))){sv.push([e,e.col]);e.col=0}}))}catch(x){}try{c9()}finally{sv.forEach(q=>q[0].col=q[1])}}else c9()};
 const asleep=()=>{try{return !!$("drT").offsetParent||+$("fade").style.opacity>.5}catch(e){return false}};
-function jump(){if(!started||over||paused||air||asleep()||window.DRV||G.onShip||(window.SW&&SW.on))return;air=true;vy=7.4}
+function jump(){if(!started||over||paused||air||asleep()||window.DRV||G.onShip||(window.SW&&SW.on)||(window.CANO&&CANO.on()))return;air=true;vy=7.4}
 const bt=document.createElement("button");bt.innerHTML="⤒<br>Zıpla";bt.style.cssText="position:fixed;z-index:6;width:62px;height:62px;border-radius:50%;padding:0;line-height:1.15;font-size:12px;color:#fff;background:rgba(20,24,30,.8);border:2px solid rgba(255,255,255,.38);user-select:none;touch-action:manipulation;display:none";document.body.appendChild(bt);
 bt.addEventListener("pointerdown",e=>{e.stopPropagation();e.preventDefault();jump()});
 addEventListener("keydown",e=>{if(e.code==="Space"&&!e.repeat&&!(e.target&&/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))&&started&&!over&&window.okk&&okk()&&!G.eq){/* boşluk başka işler için kullanılıyorsa karışmaz */}});
@@ -6300,7 +6536,7 @@ function tick(dt){if(!started||over||paused||!okk()){px=null;return}
  /* yürüyüş ve yüzme */
  if(px!==null){const d=Math.hypot(G.x-px,G.z-pz);if(d>.01&&d<4&&!window.DRV&&!(G.ex&&G.ex.ride)){bump("yuru",d);xp("dayan",d/60)}}
  px=G.x;pz=G.z;
- if(window.seaIn&&seaIn(G.x,G.z)&&!window.DRV&&!G.onShip){const dp=-(pl.position.y||0);if(dp>=1.5||(window.seaBed&&-seaBed(G.x,G.z)>=1.1)){bump("yuz",dt);xp("dalis",dt*(dp>1.5?.6:.25));if(dp>G.dl.maxd)G.dl.maxd=dp}}
+ if(window.seaIn&&seaIn(G.x,G.z)&&!window.DRV&&!G.onShip&&!(window.CANO&&CANO.on())){const dp=-(pl.position.y||0);if(dp>=1.5||(window.seaBed&&-seaBed(G.x,G.z)>=1.1)){bump("yuz",dt);xp("dalis",dt*(dp>1.5?.6:.25));if(dp>G.dl.maxd)G.dl.maxd=dp}}
  pt+=dt;if(pt>.25){pt=0;
   RES.forEach(k=>{const c=H(k),o=snap[k];if(o!==undefined&&c>o&&c-o<=8)gained(k,c-o);snap[k]=H(k)});
   const b=bc();if(pb!==null&&b>pb&&b-pb<=3){bump("insa",b-pb);xp("insa",(b-pb)*3)}pb=b}}
@@ -6314,10 +6550,10 @@ function vTasks(){const T=G.dl.tasks;return'<div style="font-size:12px;color:var
  '<div style="font-size:12px;color:var(--mut);margin-top:6px">Üçünü de bitirirsen altın külçe kazanırsın. Her 3 günlük seri +1 ek külçe. Görevler her gün yenilenir.</div>'}
 const EFF=["Mantar bolluğu (toplarken şansla +1), kuşlar geri döndü.","Meyve ve balık bol (şansla +1), susuzluk daha hızlı.","Hasat zamanı: meyve ve mantar bol, yapraklar dökülür.","Meyve ve mantar kıt, kurtlar daha cesur, göçmen kuşlar gitti, ırmaklar donar, üşürsün."];
 function vCal(){const d=Math.floor(G.t),s=S(),left=SL(),rem=Math.max(0,TOTAL-G.t),dd=Math.floor(rem),hh=Math.floor((rem-dd)*24);
- const M={99:"☢️",103:"🌅",110:"🚀",119:"💥"};let g="";
+ const M={99:"☢️",103:"🌅",119:"🚀"};let g="";
  for(let r=0;r<TOTAL/12;r++){g+='<div style="white-space:nowrap"><span style="display:inline-block;width:22px;font-size:12px">'+SE[r%4]+'</span>';
   for(let c=0;c<12;c++){const i=r*12+c,cur=i===d,past=i<d;g+='<i style="display:inline-block;width:19px;height:19px;margin:1px;border-radius:4px;background:'+SC[r%4]+';opacity:'+(past?.35:.9)+';font-style:normal;font-size:11px;line-height:19px;text-align:center;'+(cur?"outline:2px solid #fff;font-weight:700;color:#000":"color:#000")+'">'+(M[i]||(cur?"●":""))+"</i>"}g+="</div>"}
- return'<div style="margin-bottom:6px">'+SE[s]+' <b>'+SN[s]+'</b> · mevsimin bitmesine '+left+' gün<br><span style="font-size:12px;color:var(--mut)">'+EFF[s]+'</span></div><div style="margin:6px 0">☀️ Patlamaya <b>'+dd+' gün '+hh+' saat</b></div><div style="overflow-x:auto">'+g+'</div><div style="font-size:11px;color:var(--mut);margin-top:6px">☢️ radyasyon dalgası · 🌅 kızıl gökyüzü · 🚀 mekik günü · 💥 patlama. Her satır bir mevsim (12 gün).</div>'}
+ return'<div style="margin-bottom:6px">'+SE[s]+' <b>'+SN[s]+'</b> · mevsimin bitmesine '+left+' gün<br><span style="font-size:12px;color:var(--mut)">'+EFF[s]+'</span></div><div style="margin:6px 0">☀️ Patlamaya <b>'+dd+' gün '+hh+' saat</b></div><div style="overflow-x:auto">'+g+'</div><div style="font-size:11px;color:var(--mut);margin-top:6px">☢️ radyasyon dalgası · 🌅 kızıl gökyüzü · 🚀 mekik inişi (120. gün). Her satır bir mevsim (12 gün).</div>'}
 const SL=()=>12-Math.floor(Math.max(0,G.t)%12);
 function vSk(){return BR.map(b=>'<div style="margin:8px 0 4px;font-weight:700">🌿 '+b[0]+'</div>'+b[1].map(k=>{const l=lv(k),x=G.sk[k]||0,lo=8*l*l,hi=8*(l+1)*(l+1);return'<div style="padding:5px 8px;margin:3px 0;border-radius:8px;background:#ffffff10">'+SK[k][1]+' <b>'+SK[k][0]+'</b> <span style="float:right">'+(l>=5?"★ Maks":"Sv "+l+"/5")+'</span>'+bar(l>=5?1:(x-lo)/(hi-lo))+'<span style="font-size:12px;color:var(--mut)">'+SK[k][3]+'</span></div>'}).join("")).join("")+
  '<div style="margin:10px 0 4px;font-weight:700">👑 Usta yetenekler</div>'+CAPS.map(c=>{const on=c[3]();return'<div style="padding:5px 8px;margin:3px 0;border-radius:8px;background:'+(on?"#3a3010":"#ffffff08")+';opacity:'+(on?1:.6)+'">'+(on?"✅ ":"🔒 ")+'<b>'+c[0]+'</b><br><span style="font-size:12px;color:var(--mut)">'+c[1]+' · '+c[2]+'</span></div>'}).join("")+'<div style="font-size:11px;color:var(--mut);margin-top:6px">Yetenekler yaptıkça gelişir: odun kes, taş kır, balık tut, dal, yürü, inşa et, avlan.</div>'}
@@ -6640,20 +6876,17 @@ function birth(rev,cu){
   setTimeout(()=>{bs.style.pointerEvents="none"},2600);
   setTimeout(()=>{bs.style.display="none"},5200);
 }
-/* yeni oyun: Başla'ya basınca doğ */
+/* başlangıç ekranını ve isim/karakter sorusunu atla: doğrudan oyuna başla */
 let freshAtLoad=false,deadAtLoad=false;
 try{freshAtLoad=!(G.t>.3||Object.keys(G.taken||{}).length);deadAtLoad=localStorage.getItem("k3d_dead")==="1"}catch(e){}
-if(deadAtLoad&&!freshAtLoad){
-  const ob=$("ob");
-  if(ob.textContent==="Devam"){$("ot").innerHTML="Gün "+dayN()+". Dünya seni aldı ama yeniden doğmaya hazırsın.";ob.textContent="Yeniden doğ"}
-}else if(deadAtLoad)setFlag(false);
-$("ob").addEventListener("click",()=>{
-  setTimeout(()=>{
-    if(!started||over||firstDone||dthShown)return;
-    if(freshAtLoad){firstDone=true;birth(false)}
-    else if(deadAtLoad){firstDone=true;setFlag(false);birth(true)}
-  },0);
-});
+if(deadAtLoad&&freshAtLoad)setFlag(false);
+started=true;
+try{$("ov").style.display="none"}catch(e){}
+setTimeout(()=>{
+  if(!started||over||firstDone||dthShown)return;
+  if(freshAtLoad){firstDone=true;birth(false);msg("Yüzeyde büyük yıkık yapılar var; içine girip eşya ara. R ile matarandan su içersin.")}
+  else if(deadAtLoad){firstDone=true;setFlag(false);birth(true)}
+},60);
 
 /* --- uzaylı dünyalarında ölüm (test, gezegen yolculuğu, gemi): düş, ekran kararsın, gemideki kapsülde uyan --- */
 const td0=window.testDeath;
@@ -15433,8 +15666,9 @@ rd.render=function(s,c){let sx=0,sy=0,sz=0,sh=0;
           const bobY=spdEst>0.35?Math.sin(owBobPh)*0.036:Math.sin(now*0.0022)*0.006;
           const bobX=spdEst>0.35?Math.cos(owBobPh*0.5)*0.02:0;
           pl.visible=false;
-          const footY=pl.position.y||0;
-          const eyeY=footY+1.62+bobY;
+          const inCanoe=!!(window.CANO&&CANO.on());
+          const footY=inCanoe?-0.52:(pl.position.y||0);
+          const eyeY=footY+1.62+(inCanoe?Math.sin(now*0.002)*0.014:bobY);
           c.position.set(G.x,eyeY,G.z);
           c.rotation.order="YXZ";
           c.rotation.y=yaw;
@@ -15446,7 +15680,7 @@ rd.render=function(s,c){let sx=0,sy=0,sz=0,sh=0;
             spot.position.copy(c.position);
             spot.target.position.set(c.position.x+fx*12,c.position.y+fy*12,c.position.z+fz*12);
           }
-          owFpsRig.hands.visible=!window.__k3dZoomActive;
+          owFpsRig.hands.visible=!window.__k3dZoomActive&&!inCanoe;
           const hs=window.__k3dHeldState||{eq:G.eq||"yumruk",tn:G.eq||"yumruk",fon:!!(G.fon&&G.tools&&G.tools.fener),hasFener:!!(G.tools&&G.tools.fener),kazmaLv:G.tools&&G.tools.kazma||0,baltaLv:G.tools&&G.tools.balta||0};
           owFpsRig.updateOverworld(now,bobX,bobY,hs);
           prevOwFps=true;

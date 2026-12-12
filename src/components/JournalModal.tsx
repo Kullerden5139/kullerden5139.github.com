@@ -1,9 +1,19 @@
 import React, { useState } from 'react';
 import { Clock, FileText, Save, Tv, Zap } from 'lucide-react';
 import { PDA_CLUES, formatHourRange } from '../game/floors';
-import type { BasementClue, FloorId, KeyDef, Paper5139Def, StaffItemDef, StaffScheduleItem } from '../game/types';
+import type {
+  BasementClue,
+  FloorId,
+  KeyDef,
+  Paper5139Def,
+  PlayerProfile,
+  StaffItemDef,
+  StaffScheduleItem,
+} from '../game/types';
+import { AVATAR_OPTIONS, OUTFIT_OPTIONS, TRAIT_OPTIONS } from './CharacterCustomizeCard';
 
 interface JournalModalProps {
+  playerProfile: PlayerProfile;
   hospitalTimeStr: string;
   dayPhaseLabel: string;
   flashlightBattery: number;
@@ -20,6 +30,9 @@ interface JournalModalProps {
   basementClues: BasementClue[];
   basementCoreFound: boolean;
   basementHiddenKeyFound: boolean;
+  hasEcho5132: boolean;
+  code5132Revealed: boolean;
+  code5132Value: string;
   onAdvanceHours: (hours: number) => void;
   onOpenPaper: (paperId: string) => void;
   onSaveGame: () => void;
@@ -28,6 +41,7 @@ interface JournalModalProps {
 }
 
 export const JournalModal: React.FC<JournalModalProps> = ({
+  playerProfile,
   hospitalTimeStr,
   dayPhaseLabel,
   flashlightBattery,
@@ -44,6 +58,9 @@ export const JournalModal: React.FC<JournalModalProps> = ({
   basementClues,
   basementCoreFound,
   basementHiddenKeyFound,
+  hasEcho5132,
+  code5132Revealed,
+  code5132Value,
   onAdvanceHours,
   onOpenPaper,
   onSaveGame,
@@ -52,6 +69,10 @@ export const JournalModal: React.FC<JournalModalProps> = ({
 }) => {
   const [adBusy, setAdBusy] = useState(false);
   const [adNotice, setAdNotice] = useState<string | null>(null);
+  const avatarInfo = AVATAR_OPTIONS.find((a) => a.id === playerProfile.avatar) ?? AVATAR_OPTIONS[0];
+  const outfitInfo = OUTFIT_OPTIONS.find((o) => o.id === playerProfile.outfit) ?? OUTFIT_OPTIONS[0];
+  const traitInfo = TRAIT_OPTIONS.find((t) => t.id === playerProfile.trait) ?? TRAIT_OPTIONS[0];
+  const AvatarIcon = avatarInfo.icon;
   const cipherDigits = [0, 1, 2, 3, 4, 5].map((idx) => {
     const foundPaper = papers5139.find((p) => p.found && p.cipherIndex === idx);
     return foundPaper?.cipherDigit ?? '_';
@@ -144,6 +165,32 @@ export const JournalModal: React.FC<JournalModalProps> = ({
             {adNotice}
           </div>
         )}
+
+        {/* Hastane Kimlik Kartı */}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#1f3432] bg-[#071112] px-3 py-2.5">
+          <div className="flex items-center gap-2.5">
+            <div
+              className="flex h-8 w-8 items-center justify-center rounded-lg border text-white"
+              style={{ backgroundColor: outfitInfo.swatchCss, borderColor: outfitInfo.borderCss }}
+            >
+              <AvatarIcon className="h-4 w-4" />
+            </div>
+            <div>
+              <div className="text-xs font-bold text-[#e6f0ee]">
+                {playerProfile.name}{' '}
+                <span className="font-mono-num ml-1 rounded bg-[#142423] px-1.5 py-0.5 text-[10px] text-[#7fe0d0]">
+                  {playerProfile.badgeNo}
+                </span>
+              </div>
+              <div className="text-[11px] text-[#8ba3a0]">
+                {avatarInfo.label} · {outfitInfo.label}
+              </div>
+            </div>
+          </div>
+          <div className="rounded border border-[#2dd4bf]/30 bg-[#0b201f] px-2 py-1 text-[11px] font-semibold text-[#5eead4]">
+            Özellik: {traitInfo.label} ({traitInfo.desc})
+          </div>
+        </div>
 
         {/* Kaçırılmaması Gereken Anahtarlar */}
         <div className="mb-5">
@@ -270,6 +317,30 @@ export const JournalModal: React.FC<JournalModalProps> = ({
                 </div>
               )
             )}
+          </div>
+        </div>
+
+        {/* Oda 5132 · Kayıp Prototip (01:53) */}
+        <div className="mb-5 border-t border-[#1d2c2b] pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-[#67e8f9]">
+                Kat 11 · Oda 5132 (Zaman Yankısı · 01:53) {hasEcho5132 ? '✓' : ''}
+              </h3>
+              <p className="mt-0.5 text-[11px] text-[#839c99]">
+                5139’un karşısındaki lazer mühürlü oda. Güç Matrisi duvar ekranındaki 4 haneli şifreyi açar.
+              </p>
+            </div>
+            <span className="font-mono-num rounded-md border border-[#22d3ee]/40 bg-[#071820] px-3 py-1 text-base font-bold tracking-widest text-[#67e8f9]">
+              {code5132Revealed ? code5132Value : '____'}
+            </span>
+          </div>
+          <div className="mt-2 rounded-lg border border-[#1d2a29] bg-[#0c1315] px-3 py-2 text-xs text-[#a5c0bd]">
+            {hasEcho5132
+              ? '5132 Zaman Yankısı Kristali & Kara Kutu (01:53) ele geçirildi! Yörünge sinyali bir sonraki güncellemeye kilitli.'
+              : code5132Revealed
+              ? `Duvar ekranı aktif! 5132 Kara Kutu kodu: ${code5132Value}. Kriyo Halka kilidini de çözüp ortadaki terminale gir.`
+              : 'Önce Oda 5132’nin lazer prizma kapısını aç, ardından Batıdaki Güç Matrisi ile Doğu Halka kilidini çöz.'}
           </div>
         </div>
 

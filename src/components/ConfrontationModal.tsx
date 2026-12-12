@@ -4,12 +4,14 @@ import { ShieldAlert } from 'lucide-react';
 interface ConfrontationModalProps {
   stage: 'prompt' | 'reply';
   replyText: string;
+  playerName?: string;
   onChoose: (choice: 'defy' | 'plead') => void;
 }
 
 export const ConfrontationModal: React.FC<ConfrontationModalProps> = ({
   stage,
   replyText,
+  playerName,
   onChoose,
 }) => {
   return (
@@ -32,7 +34,7 @@ export const ConfrontationModal: React.FC<ConfrontationModalProps> = ({
         {stage === 'prompt' ? (
           <>
             <p className="rounded-lg border border-[#3f161d] bg-[#1a090d] p-4 text-sm leading-relaxed text-[#fecdd3] sm:text-base">
-              “Dur... Bu kapıyı açmayı başaran ilk kişisin. Gözlerinden anlıyorum...{' '}
+              “Dur{playerName ? `, ${playerName}` : ''}... Bu kapıyı açmayı başaran ilk kişisin. Gözlerinden anlıyorum...{' '}
               <strong className="text-white">Sen bizim sırrımızı biliyorsun.</strong>{' '}
               02:00 deneyini ve hastanenin altında sakladığımız şeyi gördün.”
             </p>

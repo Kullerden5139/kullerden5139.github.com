@@ -2,15 +2,12 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { HorrorAudioEngine, type SoundEffectKind } from './audio';
 import {
-  ARCHIVE_CODE,
-  CODE_5139,
   DAY_PA_ANNOUNCEMENTS,
   FLOOR_META,
   FLOOR_Z,
   NIGHT_EMERGENCY_CODES,
   PDA_CLUES,
   STAFF_ROOM_CONFIGS,
-  XRAY_CODE,
   createInitialKeys,
   createInitialPapers5139,
   formatHourRange,
@@ -37,11 +34,30 @@ import type {
   HospitalAnnouncement,
   KeyDef,
   Paper5139Def,
+  PlayerOutfitId,
+  PlayerProfile,
   SaveSummary,
   StaffItemDef,
 } from './types';
 
 const SAVE_STORAGE_KEY = 'sifa_5139_save_v1';
+const PROFILE_STORAGE_KEY = 'sifa_5139_profile_v1';
+
+const DEFAULT_PLAYER_PROFILE: PlayerProfile = {
+  name: 'Denek 5139',
+  avatar: 'arastirmaci',
+  outfit: 'cerrahi_turkuaz',
+  skinTone: '#d9b094',
+  trait: 'enerjik',
+  badgeNo: '5139-01',
+};
+
+const OUTFIT_SLEEVE_HEX: Record<PlayerOutfitId, number> = {
+  cerrahi_turkuaz: 0x0f766e,
+  karantina_amber: 0x9a4a12,
+  anka_kizil: 0x881320,
+  gece_antrasit: 0x1d282a,
+};
 
 interface SavedGameData {
   version: 1;
@@ -77,10 +93,13 @@ interface SavedGameData {
   treatedPatientIds?: string[];
   labSamplesFoundIds?: string[];
   code5139?: string;
+  code5132?: string;
   xrayCode?: string;
   archiveCode?: string;
   psychDialAnswer?: number[];
+  hasEcho5132?: boolean;
   basementCluesData?: Array<{ id: string; codePart: string; found: boolean }>;
+  playerProfile?: PlayerProfile;
 }
 
 interface Collider {
@@ -263,8 +282,11 @@ export class HospitalEngine {
   private handsGroup = new THREE.Group();
   private rightHand!: THREE.Group;
   private leftHand!: THREE.Group;
+  private handSkinMat?: THREE.MeshStandardMaterial;
+  private handSleeveMat?: THREE.MeshStandardMaterial;
   private handBaseLeftY = -0.25;
   private handBaseRightY = -0.26;
+  private playerProfile: PlayerProfile = { ...DEFAULT_PLAYER_PROFILE };
 
   // Dynamic Day-Night Sky & Atmospheric Objects
   private skyGroup = new THREE.Group();
@@ -397,12 +419,21 @@ export class HospitalEngine {
   private floor10SealMats: THREE.MeshBasicMaterial[] = [];
 
   private code5139 = '730592';
+  private code5132 = '3184';
+  private hasEcho5132 = false;
   private xrayCode = '4829';
   private archiveCode = '6194';
   private psychDialAnswer = [3, 0, 5, 1];
 
+  private xrayFilmMeshes: Array<{ mesh: THREE.Mesh; labelPrefix: string }> = [];
+  private mural501Mesh: THREE.Mesh | null = null;
+  private archiveBoardMeshes: Array<{ mesh: THREE.Mesh; labelPrefix: string }> = [];
+  private code5132MonitorMesh: THREE.Mesh | null = null;
+  private echo5132Orb: THREE.Group | null = null;
+
   private generateRandomCodes(): void {
     this.code5139 = Array.from({ length: 6 }, () => Math.floor(Math.random() * 10)).join('');
+    this.code5132 = Array.from({ length: 4 }, () => Math.floor(Math.random() * 10)).join('');
     this.xrayCode = Array.from({ length: 4 }, () => Math.floor(Math.random() * 10)).join('');
     this.archiveCode = Array.from({ length: 4 }, () => Math.floor(Math.random() * 10)).join('');
     this.psychDialAnswer = Array.from({ length: 4 }, () => Math.floor(Math.random() * 6));
@@ -410,11 +441,85 @@ export class HospitalEngine {
       c.codePart = String(Math.floor(10 + Math.random() * 90));
       c.found = false;
     });
+    this.syncDynamicCodeClues();
+  }
+
+  private syncDynamicCodeClues(): void {
+    // 1. Sync 5139 papers with randomized 6-digit code
+    const paperMap = new Map(this.papers5139.map((p) => [p.id, p]));
     this.papers5139.forEach((p) => {
       if (p.cipherIndex !== undefined) {
         p.cipherDigit = this.code5139[p.cipherIndex];
       }
     });
+    const d0 = this.code5139[0];
+    const d1 = this.code5139[1];
+    const d2 = this.code5139[2];
+    const d3 = this.code5139[3];
+    const d4 = this.code5139[4];
+    const d5 = this.code5139[5];
+    const pAyse = paperMap.get('paper_ayse');
+    if (pAyse) pAyse.body = `Oda 5139’daki dosyalar artık en üst kata, yani 11. katın özel karantina bölümüne çıkarıldı. Başhekim şifreyi 6 ayrı kâğıda böldü ve yalnızca nöbetçi doktorlarla hemşirelerin odalarına dağıttı. Bu kâğıttaki şifre hanesi: 1. Hane = ${d0}.`;
+    const pKerem = paperMap.get('paper_kerem');
+    if (pKerem) pKerem.body = `Oda 5139 hastasının röntgeninde hiçbir metal yoktu ama cihaz ekranı sürekli aynı kodu tekrarlıyordu. Başhekimlik onaylı yeni 11. kat kilidi için bana verilen bölüm: 2. Hane = ${d1}. Röntgen ışık panolarının soldan sağa kodu (${this.xrayCode}) ise sadece bu katın arşivi içindir.`;
+    const pMine = paperMap.get('paper_mine');
+    if (pMine) pMine.body = `Yoğun bakımdayken bile Oda 5139 vakasının monitörü saat tam 02:00’de sıfırlanıyordu. Kendi odamda saklamam istenen şifre parçası: 3. Hane = ${d2}.`;
+    const pBaran = paperMap.get('paper_baran');
+    if (pBaran) pBaran.body = `Eskiden 5139 benim katımdaydı ama artık en yukarıda, 11. katta. Hasta sürekli aynı beş harfi sayıklıyordu. Güvenlik kodunun dördüncü parçası bana mühürlendi: 4. Hane = ${d3}.`;
+    const pHakan = paperMap.get('paper_hakan');
+    if (pHakan) pHakan.body = `Karantina protokolü gereği 10. kat Laboratuvarı ile 11. kat arasındaki hava kilitleri kapatıldı. Oda 5139 güvenlik şifresinin beşinci hanesi bu rapora işlendi: 5. Hane = ${d4}.`;
+    const pSelin = paperMap.get('paper_selin');
+    if (pSelin) pSelin.body = `Bu son şifre kâğıdıdır. Oda 5139’un 6. ve son hanesi: ${d5}. Altı kâğıdı birleştirdiğinde tam kod ${this.code5139} olur. Kat 10 Biyo-Laboratuvarında sentez görevini tamamlayıp Kat 11 kartını al, ardından Kat 11’deki Oda 1101 ve 1102 mühür kilitlerini açıp bu kodu gir!`;
+
+    // 2. Sync Kat 2 X-ray films
+    this.xrayFilmMeshes.forEach((item, idx) => {
+      const digit = this.xrayCode[idx] ?? '0';
+      const nextMat = makeXrayTexture(digit, `${item.labelPrefix} #${digit}`, this.maxAniso);
+      (item.mesh.material as THREE.Material).dispose?.();
+      item.mesh.material = nextMat;
+    });
+
+    // 3. Sync Kat 5 Mural (reversed psychDialAnswer because 02:00 runs backwards)
+    if (this.mural501Mesh) {
+      const nextMat = makeMuralMaterial(this.maxAniso, [...this.psychDialAnswer].reverse());
+      (this.mural501Mesh.material as THREE.Material).dispose?.();
+      this.mural501Mesh.material = nextMat;
+    }
+
+    // 4. Sync Kat 9 Archive plaques
+    this.archiveBoardMeshes.forEach((item, idx) => {
+      const digit = this.archiveCode[idx] ?? '0';
+      const nextMat = makeSignMaterial(
+        [`${item.labelPrefix} #${digit}`, `KOD: ${digit}`],
+        1.15,
+        0.9,
+        '#111827',
+        '#fbbf24',
+        this.maxAniso
+      );
+      (item.mesh.material as THREE.Material).dispose?.();
+      item.mesh.material = nextMat;
+    });
+
+    // 5. Sync Kat 11 Oda 5132 Monitor & Echo Crystal
+    if (this.code5132MonitorMesh) {
+      const revealed = this.puzzlesSolved.has('puzzle_5132_matrix');
+      const nextMat = makeSignMaterial(
+        revealed
+          ? ['ODA 5132 · KARA KUTU', `ŞİFRE: ${this.code5132}`, 'KRİYO HALKASINI ÇÖZ']
+          : ['ODA 5132 · KARA KUTU', 'ŞİFRE: * * * *', 'ÖNCE MATRİSİ ÇÖZ'],
+        2.6,
+        1.25,
+        '#06171f',
+        revealed ? '#67e8f9' : '#94a3b8',
+        this.maxAniso
+      );
+      (this.code5132MonitorMesh.material as THREE.Material).dispose?.();
+      this.code5132MonitorMesh.material = nextMat;
+    }
+    if (this.echo5132Orb) {
+      this.echo5132Orb.visible = !this.hasEcho5132;
+    }
   }
   private staffItems: StaffItemDef[] = STAFF_ROOM_CONFIGS.map((c) => ({
     id: c.id,
@@ -500,6 +605,7 @@ export class HospitalEngine {
     this.container = container;
     this.onUpdate = onUpdate;
     this.touchDevice = this.detectTouchDevice();
+    this.playerProfile = this.loadStoredProfile();
     const hasExistingSave = Boolean(window.localStorage.getItem(SAVE_STORAGE_KEY));
     if (!hasExistingSave) {
       this.generateRandomCodes();
@@ -674,9 +780,69 @@ export class HospitalEngine {
     this.scene.add(this.skyGroup);
   }
 
+  private loadStoredProfile(): PlayerProfile {
+    try {
+      const raw = window.localStorage.getItem(PROFILE_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<PlayerProfile>;
+        return this.sanitizeProfile(parsed);
+      }
+    } catch {
+      // ignore
+    }
+    return { ...DEFAULT_PLAYER_PROFILE };
+  }
+
+  private sanitizeProfile(patch?: Partial<PlayerProfile>): PlayerProfile {
+    const base = this.playerProfile ?? DEFAULT_PLAYER_PROFILE;
+    const rawName = typeof patch?.name === 'string' ? patch.name.trim().slice(0, 24) : base.name;
+    const rawBadge =
+      typeof patch?.badgeNo === 'string' && patch.badgeNo.trim()
+        ? patch.badgeNo.trim().slice(0, 12).toUpperCase()
+        : base.badgeNo;
+    return {
+      name: rawName || DEFAULT_PLAYER_PROFILE.name,
+      avatar: patch?.avatar ?? base.avatar,
+      outfit: patch?.outfit ?? base.outfit,
+      skinTone: patch?.skinTone || base.skinTone,
+      trait: patch?.trait ?? base.trait,
+      badgeNo: rawBadge || DEFAULT_PLAYER_PROFILE.badgeNo,
+    };
+  }
+
+  private applyPlayerProfileAppearance(): void {
+    if (this.handSkinMat) {
+      this.handSkinMat.color.set(this.playerProfile.skinTone || DEFAULT_PLAYER_PROFILE.skinTone);
+    }
+    if (this.handSleeveMat) {
+      this.handSleeveMat.color.setHex(
+        OUTFIT_SLEEVE_HEX[this.playerProfile.outfit] ?? OUTFIT_SLEEVE_HEX.cerrahi_turkuaz
+      );
+    }
+  }
+
+  setPlayerProfile(patch: Partial<PlayerProfile>): void {
+    this.playerProfile = this.sanitizeProfile(patch);
+    try {
+      window.localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(this.playerProfile));
+    } catch {
+      // ignore
+    }
+    this.applyPlayerProfileAppearance();
+    this.emitSnapshot();
+  }
+
   private buildPlayerHands(): void {
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0xd9b094, roughness: 0.75 });
-    const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x1d282a, roughness: 0.85 });
+    const skinMat = new THREE.MeshStandardMaterial({
+      color: this.playerProfile.skinTone || DEFAULT_PLAYER_PROFILE.skinTone,
+      roughness: 0.75,
+    });
+    const sleeveMat = new THREE.MeshStandardMaterial({
+      color: OUTFIT_SLEEVE_HEX[this.playerProfile.outfit] ?? OUTFIT_SLEEVE_HEX.cerrahi_turkuaz,
+      roughness: 0.85,
+    });
+    this.handSkinMat = skinMat;
+    this.handSleeveMat = sleeveMat;
     const metalMat = new THREE.MeshStandardMaterial({ color: 0x262c30, metalness: 0.85, roughness: 0.3 });
 
     const makeArm = (mirror: number, prop: 'flashlight' | 'phone') => {
@@ -774,6 +940,8 @@ export class HospitalEngine {
     this.buildBasement();
     // Build roaming hospital night-watchman
     this.buildStalker();
+    // Apply current dynamic codes to all 3D screens, X-rays, murals & papers
+    this.syncDynamicCodeClues();
   }
 
   private addBox(
@@ -1072,7 +1240,7 @@ export class HospitalEngine {
       6: { cx: 18, s: -1, reqPuzzle: 'lab_alchemy', hint: 'Kilitli: Oda 603’teki Kazan Basınç & Sıvı Dengelemeyi tamamla.' },
       7: { cx: 18, s: 1, reqPuzzle: 'quarantine_grid', hint: 'Kilitli: Oda 705’teki Karantina Devre Aydınlatmasını çöz.' },
       8: { cx: 18, s: -1, reqPuzzle: 'neuro_sequence', hint: 'Kilitli: Oda 804’teki 9’lu Pirinç Ok Sürgüsünü çöz.' },
-      9: { cx: 6, s: 1, reqPuzzle: 'archive_cipher', hint: 'Kilitli: Oda 907’deki Başhekimlik Kasası kodunu (6194) gir.' },
+      9: { cx: 6, s: 1, reqPuzzle: 'archive_cipher', hint: 'Kilitli: Oda 907’deki Başhekimlik Kasası 4 haneli duvar kodunu gir.' },
       10: { cx: -14, s: -1, reqPuzzle: 'none', hint: '' },
       11: { cx: -14, s: -1, reqPuzzle: 'none', hint: '' },
     };
@@ -2413,28 +2581,30 @@ export class HospitalEngine {
       ], { staffRoomId: 'staff_deniz' });
       this.spawnNpc(g, 2, 'Yaralı Hasta Emre', 'patient', 0xbae6fd, 0x2b1d12, false, -1.5, oz + 0.85, 4.2, [
         'Bileğim kırıldı, başımı çarptım... Röntgen sıramı bekliyorum ama kat bomboş.',
-        'Oda 201 ve 203’teki ışıklı röntgen filmlerinde 4-8-2-9 rakamları parlıyordu.',
+        'Oda 201 ve 203’teki ışıklı röntgen filmlerinde 4 gizli teşhis rakamı parlıyordu.',
       ], { injured: { headBandage: true, armSling: true }, patientId: 'emre_2' });
 
-      // 4 Glowing X-Ray Lightboxes across Oda 201, 203, 205 showing code 4 - 8 - 2 - 9
+      // 4 Glowing X-Ray Lightboxes across Oda 201, 203, 205 showing dynamic xrayCode
       const xrays = [
-        { x: -18, z: oz - 8.5, digit: '4', label: 'KABURGA #4' },
-        { x: -16.2, z: oz - 8.5, digit: '8', label: 'İMPLANT #8' },
-        { x: -6, z: oz - 8.5, digit: '2', label: 'KAFATASI #2' },
-        { x: 6, z: oz - 8.5, digit: '9', label: 'OMURGA #9' },
+        { x: -18, z: oz - 8.5, labelPrefix: 'KABURGA' },
+        { x: -16.2, z: oz - 8.5, labelPrefix: 'İMPLANT' },
+        { x: -6, z: oz - 8.5, labelPrefix: 'KAFATASI' },
+        { x: 6, z: oz - 8.5, labelPrefix: 'OMURGA' },
       ];
-      xrays.forEach((xr) => {
+      xrays.forEach((xr, idx) => {
         const boxFrame = new THREE.Mesh(
           new THREE.BoxGeometry(1.1, 1.1, 0.12),
           new THREE.MeshStandardMaterial({ color: 0x1e293b })
         );
         boxFrame.position.set(xr.x, 1.7, xr.z);
+        const digit = this.xrayCode[idx] ?? '0';
         const film = new THREE.Mesh(
           new THREE.PlaneGeometry(0.95, 0.95),
-          makeXrayTexture(xr.digit, xr.label, this.maxAniso)
+          makeXrayTexture(digit, `${xr.labelPrefix} #${digit}`, this.maxAniso)
         );
         film.position.set(xr.x, 1.7, xr.z + 0.07);
         g.add(boxFrame, film);
+        this.xrayFilmMeshes.push({ mesh: film, labelPrefix: xr.labelPrefix });
       });
       const xrayFill = new THREE.PointLight(0x38bdf8, 0.7, 14);
       xrayFill.position.set(-6, 2.0, oz - 7.5);
@@ -2460,7 +2630,7 @@ export class HospitalEngine {
               door.collider.active = false;
             }
             this.audio.playDoorUnlock();
-            this.say('Kurşun Arşiv', 'Kod doğru (4829)! Oda 207 açıldı.');
+            this.say('Kurşun Arşiv', `Kod doğru (${this.xrayCode})! Oda 207 açıldı.`);
             this.emitSnapshot();
           },
         });
@@ -2569,10 +2739,11 @@ export class HospitalEngine {
       // Mural on Oda 501 wall (-18, oz - 9.75) showing symbol order to read backwards!
       const mural = new THREE.Mesh(
         new THREE.PlaneGeometry(5.6, 1.4),
-        makeMuralMaterial(this.maxAniso)
+        makeMuralMaterial(this.maxAniso, [...this.psychDialAnswer].reverse())
       );
       mural.position.set(-18, 1.9, oz - 9.8);
       g.add(mural);
+      this.mural501Mesh = mural;
 
       // Psych Symbol Dial in Oda 501 (-18, oz - 6) -> unlocks Oda 503 (-6, oz - 2) & Kat 6 Card
       this.spawnTerminal(g, 5, -18, oz - 6.5, 0xfb7185, '02:00 KADRANI', 'E: Zaman & Doz Kadranını Çevir', () => {
@@ -2584,6 +2755,7 @@ export class HospitalEngine {
           kind: 'psych_dial',
           title: 'Kat 5 · Psikiyatri Zaman Kadranı',
           description: 'Oda 501 duvarındaki sembolleri incele. Saat 02:00’de zaman GERİYE aktığı için sembolleri SONDAN BAŞA gir.',
+          expectedDial: this.psychDialAnswer,
           onSolve: () => {
             this.puzzlesSolved.add('psych_dial');
             const door = this.lockedDoors.find((d) => d.id === 'ld_5');
@@ -2700,29 +2872,31 @@ export class HospitalEngine {
 
     if (floor === 9) {
       this.spawnNpc(g, 9, 'Dr. Selin', 'doctor', 0xffffff, 0x3a2415, true, 8, oz, 5, [
-        'Başhekimlik katındasın. Üstündeki Kat 10, 5139 Biyo-Araştırma Laboratuvarıdır; Oda 5139 ise 11. katın sonunda mühürlü.',
+        'Başhekimlik katındasın. Üstündeki Kat 10, 5139 Biyo-Araştırma Laboratuvarıdır; Oda 5139 ve 5132 ise 11. katın sonunda mühürlü.',
         'Odam Oda 904 (çıkış: 23:00 - 02:00). Masamda 5139’un 6. ve son şifre kâğıdını bıraktım!',
-        'Kat 10 kartı Oda 906’da kilitli. Duvarlardaki 4 arşiv panosunu (6-1-9-4) soldan sağa okuyup Oda 905’e gir.',
+        'Kat 10 kartı Oda 906’da kilitli. Duvarlardaki 4 altın arşiv panosunu soldan sağa okuyup Oda 905’e gir.',
       ], { steth: true, clipboard: true, staffRoomId: 'staff_selin' }, () => {
         if (this.doctorSignatures < 1) {
           this.doctorSignatures = 1;
         }
       });
 
-      // 4 Glowing Archive Code Plaques on North walls (6 - 1 - 9 - 4)
+      // 4 Glowing Archive Code Plaques on North walls (synced with this.archiveCode)
       const archClues = [
-        { x: -18, digit: '6', label: 'DOSYA #6' },
-        { x: -6, digit: '1', label: 'ARŞİV #1' },
-        { x: 6, digit: '9', label: 'MÜHÜR #9' },
-        { x: 18, digit: '4', label: 'KASA #4' },
+        { x: -18, labelPrefix: 'DOSYA' },
+        { x: -6, labelPrefix: 'ARŞİV' },
+        { x: 6, labelPrefix: 'MÜHÜR' },
+        { x: 18, labelPrefix: 'KASA' },
       ];
-      archClues.forEach((ac) => {
+      archClues.forEach((ac, idx) => {
+        const digit = this.archiveCode[idx] ?? '0';
         const board = new THREE.Mesh(
           new THREE.PlaneGeometry(1.15, 0.9),
-          makeSignMaterial([ac.label, `KOD: ${ac.digit}`], 1.15, 0.9, '#111827', '#fbbf24', this.maxAniso)
+          makeSignMaterial([`${ac.labelPrefix} #${digit}`, `KOD: ${digit}`], 1.15, 0.9, '#111827', '#fbbf24', this.maxAniso)
         );
         board.position.set(ac.x, 1.8, oz - 9.8);
         g.add(board);
+        this.archiveBoardMeshes.push({ mesh: board, labelPrefix: ac.labelPrefix });
       });
 
       this.spawnTerminal(g, 9, 18, oz - 6.5, 0xfbbf24, 'BAŞHEKİMLİK KASASI', 'E: Kat 9 Arşiv Kodunu Gir', () => {
@@ -2734,8 +2908,8 @@ export class HospitalEngine {
           kind: 'archive_cipher',
           title: 'Kat 9 · Başhekimlik Arşiv Kilidi',
           description: 'Kuzey odalarının arka duvarlarındaki altın kod plakalarını soldan sağa sırayla gir.',
-          hint: 'Oda 901, 903, 905 ve 907 duvarlarındaki 4 haneli kodu oku (6-1-9-4).',
-          expectedCode: ARCHIVE_CODE,
+          hint: 'Oda 901, 903, 905 ve 907 duvarlarındaki 4 haneli altın kodu oku.',
+          expectedCode: this.archiveCode,
           onSolve: () => {
             this.puzzlesSolved.add('archive_cipher');
             const door = this.lockedDoors.find((d) => d.id === 'ld_9');
@@ -2744,7 +2918,7 @@ export class HospitalEngine {
               door.collider.active = false;
             }
             this.audio.playDoorUnlock();
-            this.say('Başhekimlik', 'Kat 9 arşiv kilidi açıldı! Oda 906’dan Kat 10 · 5139 Biyo-Laboratuvar kartını al.');
+            this.say('Başhekimlik', `Kat 9 arşiv kilidi (${this.archiveCode}) açıldı! Oda 906’dan Kat 10 · 5139 Biyo-Laboratuvar kartını al.`);
             this.emitSnapshot();
           },
         });
@@ -3376,27 +3550,25 @@ export class HospitalEngine {
     this.addBox(g, 11, 23.7, 1.7, oz + 2.24, 0.24, 3.4, 0.6, wallMat, true);
     this.addBox(g, 11, 23.95, 1.7, oz - 2.48, 0.7, 3.4, 0.24, wallMat, true);
     this.addBox(g, 11, 23.95, 1.7, oz + 2.48, 0.7, 3.4, 0.24, wallMat, true);
-    // Solid South wall at Bay 3 (since Bay 3 only has Oda 5139 on the North side)
-    this.addBox(g, 11, 14, 1.7, oz + 2, 14, 3.4, 0.24, wallMat, true);
 
-    // Kat 11 Briefing Board on the South-East wall opposite Oda 5139
+    // Kat 11 Briefing Board on Oda 1102 South front wall facing the main corridor
     const briefSign = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.4, 1.35),
+      new THREE.PlaneGeometry(4.2, 1.3),
       makeSignMaterial(
         [
-          'KAT 11 · 5139 ÖZEL KARANTİNA',
-          '1) Oda 1101 (Boru Ağı) ve Oda 1102 (Çarklar) mühürlerini çöz.',
-          '2) Doktor/Hemşire odalarından 6 Şifre Kâğıdını topla.',
+          'KAT 11 · 5139 & 5132 ÖZEL KARANTİNA',
+          '1) Oda 1101 (Boru Ağı) ve 1102 (Çarklar) mühürlerini çöz.',
+          '2) 6 Şifre Kâğıdıyla 5139’u, Lazer Prizmayla 5132’yi aç.',
           '3) 11 Anahtarla Batıdaki Teras Tahliye Kapısından çık.',
         ],
-        4.4,
-        1.35,
+        4.2,
+        1.3,
         '#14060b',
         '#fda4af',
         this.maxAniso
       )
     );
-    briefSign.position.set(14, 1.8, oz + 1.84);
+    briefSign.position.set(-2.9, 1.85, oz + 1.84);
     briefSign.rotation.y = Math.PI;
     g.add(briefSign);
 
@@ -3439,18 +3611,20 @@ export class HospitalEngine {
 
     this.buildFloorInfrastructure(g, 11, oz);
 
-    // Build EXACTLY 3 Rooms on Kat 11 (Oda 1101, Oda 1102, Oda 5139)
+    // Build 4 Rooms on Kat 11 (Oda 1101, Oda 1102, Oda 5139, Oda 5132)
     const rooms11: {
       cx: number;
       s: -1 | 1;
       roomNum: number;
       label: string;
       is5139?: boolean;
+      is5132?: boolean;
       hasHidden?: boolean;
     }[] = [
       { cx: -7, s: -1, roomNum: 1101, label: '1101 · BORU AĞI' },
       { cx: -7, s: 1, roomNum: 1102, label: '1102 · ÇARK&DİŞLİ', hasHidden: true },
       { cx: 14, s: -1, roomNum: 5139, label: '5139 · KARANTİNA', is5139: true },
+      { cx: 14, s: 1, roomNum: 5132, label: '5132 · ZAMAN YANKISI', is5132: true },
     ];
 
     rooms11.forEach((rm) => {
@@ -3473,13 +3647,13 @@ export class HospitalEngine {
 
       // Room Plaque
       const plaque = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.85, 0.48),
+        new THREE.PlaneGeometry(1.95, 0.48),
         makeSignMaterial(
           rm.label,
-          1.85,
+          1.95,
           0.48,
-          rm.is5139 ? '#450a0a' : '#180d12',
-          rm.is5139 ? '#fda4af' : '#fde68a',
+          rm.is5139 ? '#450a0a' : rm.is5132 ? '#08202c' : '#180d12',
+          rm.is5139 ? '#fda4af' : rm.is5132 ? '#67e8f9' : '#fde68a',
           this.maxAniso
         )
       );
@@ -3591,7 +3765,7 @@ export class HospitalEngine {
         this.addBox(g, 11, cx + 0.5, 2.52, winZ, 3.4, 0.08, 0.14, winFrameMat, false);
       }
 
-      if (!rm.is5139) {
+      if (!rm.is5139 && !rm.is5132) {
         this.furnishRoom(g, 11, cx, oz, s, rm.roomNum);
       }
     });
@@ -3704,7 +3878,7 @@ export class HospitalEngine {
           title: 'Oda 5139 · 6 Haneli Ana Şifre',
           description: '2 mühür kırıldı! Doktor ve hemşire odalarından topladığın 6 şifre kâğıdındaki kodu gir.',
           hint: 'Not: Çanta’daki "5139 Kâğıtları" bölümünden bulduğun rakamları sırayla kontrol edebilirsin.',
-          expectedCode: CODE_5139,
+          expectedCode: this.code5139,
           onSolve: () => {
             lock5139.opened = true;
             lock5139.collider.active = false;
@@ -3735,6 +3909,214 @@ export class HospitalEngine {
       isAvailable: () => lock5139.opened,
       onInteract: () => this.enterInnerChamber(),
     });
+
+    // --- ODA 5132 · ZAMAN YANKISI (01:53 Kayıp Prototip) at Bay 3 South (cx = 14, z = oz + 2 .. oz + 10) ---
+    const d5132Mat = new THREE.MeshStandardMaterial({ color: 0x0c2d38, metalness: 0.72, roughness: 0.28 });
+    const door5132 = this.addBox(g, 11, 14, 1.25, oz + 2, 2.35, 2.5, 0.24, d5132Mat, true);
+    const col5132 = this.colliders[this.colliders.length - 1];
+
+    const pad5132 = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.68, 0.38),
+      makeSignMaterial('5132 · LAZER', 0.68, 0.38, '#021218', '#67e8f9', this.maxAniso)
+    );
+    pad5132.position.set(14 - 0.85, 1.35, oz + 1.85);
+    pad5132.rotation.y = Math.PI;
+    g.add(pad5132);
+
+    const lock5132: LockedDoorObj = {
+      id: 'door_5132',
+      floor: 11,
+      mesh: door5132,
+      collider: col5132,
+      closedX: 14,
+      openX: 16.35,
+      opened: false,
+    };
+    this.lockedDoors.push(lock5132);
+
+    this.interactables.push({
+      id: 'door_5132_pad',
+      floor: 11,
+      x: 14,
+      z: oz + 1.1,
+      radius: 2.5,
+      getLabel: () => 'E: Oda 5132 Lazer Prizma Kilidini Çöz',
+      isAvailable: () => !lock5132.opened,
+      onInteract: () => {
+        this.openPuzzle({
+          kind: 'laser_mirrors',
+          variant: 0,
+          title: 'Kat 11 · Oda 5132 · Lazer & Prizma Mührü',
+          description: 'Oda 5132 kapısını açmak için lazer ışınını "/" ve "\\" prizmalarıyla tüm sensörlerden geçirip hedefe ulaştır.',
+          onSolve: () => {
+            lock5132.opened = true;
+            lock5132.collider.active = false;
+            this.puzzlesSolved.add('door_5132');
+            this.audio.playDoorUnlock();
+            this.say('Oda 5132 Açıldı', 'Lazer mührü kırıldı! İçeride 01:53 Zaman Yankısı laboratuvarı seni bekliyor.', true);
+            this.emitSnapshot();
+          },
+        });
+      },
+    });
+
+    // Oda 5132 Interior Light, Cryo Pedestal, Time Echo Crystal & Dynamic Code Monitor
+    const light5132 = new THREE.PointLight(0x38bdf8, 1.05, 11);
+    light5132.position.set(14, 2.75, oz + 6.0);
+    g.add(light5132);
+
+    const cryoBaseMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.78, roughness: 0.25 });
+    this.addBox(g, 11, 14, 0.52, oz + 6.8, 1.6, 1.04, 1.6, cryoBaseMat, true);
+    const cryoGlass = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.55, 0.55, 1.45, 16),
+      new THREE.MeshStandardMaterial({
+        color: 0x22d3ee,
+        transparent: true,
+        opacity: 0.26,
+        roughness: 0.1,
+        metalness: 0.2,
+      })
+    );
+    cryoGlass.position.set(14, 1.75, oz + 6.8);
+    g.add(cryoGlass);
+
+    const echoOrbGroup = new THREE.Group();
+    echoOrbGroup.position.set(14, 1.75, oz + 6.8);
+    const echoCrystal = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.32, 0),
+      new THREE.MeshStandardMaterial({
+        color: 0xa78bfa,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 0.95,
+        metalness: 0.6,
+        roughness: 0.15,
+      })
+    );
+    echoOrbGroup.add(echoCrystal);
+    g.add(echoOrbGroup);
+    this.echo5132Orb = echoOrbGroup;
+    this.rotatingMeshes.push({ mesh: echoOrbGroup, floor: 11, speed: 1.8, bob: true, baseY: 1.75 });
+
+    // Dynamic Wall Monitor on South Back Wall showing randomized code5132 once Matrix is solved
+    const screenFrameMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.3 });
+    this.addBox(g, 11, 14, 1.9, oz + 9.84, 2.75, 1.4, 0.1, screenFrameMat, false);
+    const monitor5132 = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.6, 1.25),
+      makeSignMaterial(['ODA 5132 · KARA KUTU', 'ŞİFRE: * * * *', 'ÖNCE MATRİSİ ÇÖZ'], 2.6, 1.25, '#06171f', '#94a3b8', this.maxAniso)
+    );
+    monitor5132.position.set(14, 1.9, oz + 9.77);
+    monitor5132.rotation.y = Math.PI;
+    g.add(monitor5132);
+    this.code5132MonitorMesh = monitor5132;
+
+    // Oda 5132 Puzzle 1 (West Console): 4x4 Power Switch Matrix -> reveals 4-digit code
+    this.spawnTerminal(
+      g,
+      11,
+      9.8,
+      oz + 6.0,
+      0x22d3ee,
+      '5132 · GÜÇ MATRİSİ',
+      'E: 5132 Güç & Şifre Matrisini Çöz',
+      () => {
+        if (this.puzzlesSolved.has('puzzle_5132_matrix')) {
+          this.say('5132 Ekranı', `Duvar ekranı aktif! 5132 Kara Kutu kodu: ${this.code5132}.`);
+          return;
+        }
+        this.openPuzzle({
+          kind: 'toggle_matrix',
+          variant: 0,
+          title: 'Oda 5132 · 4×4 Güç & Şifre Matrisi',
+          description: 'Tüm şalterleri yakarak duvar ekranını aç ve Oda 5132’nin 4 haneli gizli kodunu öğren.',
+          onSolve: () => {
+            this.puzzlesSolved.add('puzzle_5132_matrix');
+            this.syncDynamicCodeClues();
+            this.audio.playDoorUnlock();
+            this.say('5132 Duvar Ekranı Açıldı', `Ekran canlandı! Kara Kutu şifresi: ${this.code5132} (Çantaya da kaydedildi).`, true);
+            this.emitSnapshot();
+          },
+        });
+      },
+      'north'
+    );
+
+    // Oda 5132 Puzzle 2 (East Console): Concentric Brass Rings -> unlocks mechanical cryo clamp
+    this.spawnTerminal(
+      g,
+      11,
+      18.2,
+      oz + 6.0,
+      0xfbbf24,
+      '5132 · KRİYO HALKASI',
+      'E: 5132 Kriyo Halka Kalibrasyonunu Çöz',
+      () => {
+        if (this.puzzlesSolved.has('puzzle_5132_rings')) {
+          this.say('Kriyo Kilidi', 'Mekanik kriyo kelepçesi zaten serbest bırakıldı.');
+          return;
+        }
+        this.openPuzzle({
+          kind: 'ring_align',
+          variant: 0,
+          title: 'Oda 5132 · Kriyo Halka Kalibrasyonu',
+          description: 'Kapsülün mekanik kilidini açmak için 3 eşmerkezli pirinç halkayı üstteki altın çentikte hizala.',
+          onSolve: () => {
+            this.puzzlesSolved.add('puzzle_5132_rings');
+            this.flashlightBattery = Math.min(100, this.flashlightBattery + 40);
+            this.audio.playDoorUnlock();
+            this.say('Kriyo Kelepçesi Açıldı', 'Mekanik kilit serbest kaldı ve fener pilin +40% şarj edildi!');
+            this.emitSnapshot();
+          },
+        });
+      },
+      'north'
+    );
+
+    // Oda 5132 Puzzle 3 (Center Back Terminal): 4-digit Black Box Keypad -> awards Time Echo Crystal & Lore
+    this.spawnTerminal(
+      g,
+      11,
+      14,
+      oz + 8.35,
+      0xa78bfa,
+      '5132 · KARA KUTU (01:53)',
+      'E: Oda 5132 Kara Kutusunu Aç',
+      () => {
+        if (this.hasEcho5132) {
+          this.say('Oda 5132 · Kara Kutu', 'Zaman Yankısı Kristali (01:53) zaten alındı. Gökyüzündeki şifreli sinyal bir sonraki güncellemeyi bekliyor…', true);
+          return;
+        }
+        const missing5132: string[] = [];
+        if (!this.puzzlesSolved.has('puzzle_5132_matrix')) missing5132.push('Batı Güç Matrisi');
+        if (!this.puzzlesSolved.has('puzzle_5132_rings')) missing5132.push('Doğu Kriyo Halka Kalibrasyonu');
+        if (missing5132.length > 0) {
+          this.audio.playLockedDoor();
+          this.say('Kara Kutu Kilitli', `Önce Oda 5132 içindeki şu sistemleri çözmelisin: ${missing5132.join(' ve ')}.`);
+          return;
+        }
+        this.openPuzzle({
+          kind: 'code_5132',
+          title: 'Oda 5132 · Kara Kutu Şifresi (01:53)',
+          description: 'Duvar ekranında beliren 4 haneli prototip şifresini gir ve Zaman Yankısı Kristalini aç.',
+          hint: `Duvar ekranını veya Çanta → Oda 5132 bölümünü kontrol et.`,
+          expectedCode: this.code5132,
+          onSolve: () => {
+            this.puzzlesSolved.add('puzzle_5132_vault');
+            this.hasEcho5132 = true;
+            this.flashlightBattery = 100;
+            this.syncDynamicCodeClues();
+            this.audio.playKeyPickup();
+            this.say(
+              'Oda 5132 Sırrı Çözüldü!',
+              '01:53 Zaman Yankısı Kristali alındı! Kayıtta tek bir cümle yankılanıyor: "5132 ve 5139 frekansları Dünya ötesinde birleşecek… Bir sonraki güncelleme yakında!"',
+              true
+            );
+            this.saveGame(true);
+            this.emitSnapshot();
+          },
+        });
+      },
+      'north'
+    );
 
     // Final Exit Door at West End of Kat 11 (x = -23.6, z = oz)
     const blastMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.85, roughness: 0.25 });
@@ -4255,7 +4637,7 @@ export class HospitalEngine {
         this.audio.playPaperRustle();
         this.say(
           'Bodrum Notu I',
-          '“3.000.000.000 yıl sonra bile şifrenin ilk iki hanesi değişmedi: 49. Doğu çıkışına ulaşmak için 10 bölmedeki 15 mekanik kilidi kır.”',
+          `“3.000.000.000 yıl sonra bile şifrenin ilk iki hanesi değişmedi: ${this.basementClues[0].codePart}. Doğu çıkışına ulaşmak için 10 bölmedeki 15 mekanik kilidi kır.”`,
           true
         );
         this.emitSnapshot();
@@ -4285,7 +4667,7 @@ export class HospitalEngine {
             ldB.collider.active = false;
             this.audio.playDoorUnlock();
             this.audio.playHiddenDoorSlide();
-            this.say('Bölme B Açıldı (1/15)', 'Kazan basıncı dengelendi! İlk parça (49) doğrulandı ve Bölme B açıldı. Bu odadaki Halka Mührünü de unutma!');
+            this.say('Bölme B Açıldı (1/15)', `Kazan basıncı dengelendi! İlk parça (${this.basementClues[0].codePart}) doğrulandı ve Bölme B açıldı. Bu odadaki Halka Mührünü de unutma!`);
             this.emitSnapshot();
           },
         });
@@ -4352,7 +4734,7 @@ export class HospitalEngine {
         this.audio.playKeyPickup();
         this.say(
           'Zaman Çekirdeği Alındı',
-          'Çekirdek üzerinde kazılı ikinci şifre parçasını gördün: 17! Bölme B’deki terazi ve 11’li ok sürgüsünü çöz.',
+          `Çekirdek üzerinde kazılı ikinci şifre parçasını gördün: ${this.basementClues[1].codePart}! Bölme B’deki terazi ve 11’li ok sürgüsünü çöz.`,
           true
         );
         this.emitSnapshot();
@@ -4671,15 +5053,16 @@ export class HospitalEngine {
           kind: 'sliding_bolt',
           variant: 4,
           title: 'Bodrum (15/15) · Bölme J · Büyük Çıkış Sürgüsü',
-          description: 'Son şifre parçasını (83) ve doğu çıkış geçidini açmak için kızıl sürgüyü (◆) çıkışa ulaştır.',
+          description: `Son şifre parçasını (${this.basementClues[2].codePart}) ve doğu çıkış geçidini açmak için kızıl sürgüyü (◆) çıkışa ulaştır.`,
           onSolve: () => {
+            const fullCode = this.basementClues.map((c) => c.codePart).join('');
             this.puzzlesSolved.add('base_p15');
             this.puzzlesSolved.add('base_mastermind');
             this.basementClues[2].found = true;
             this.audio.playPuzzleSolve();
             this.say(
-              '15/15 Tamamlandı! Son Parça: 83',
-              'Çıkış kodu tamamlandı (491783)! Tüm mühürler hazırsa doğu ucundaki Çıkış Geçidine gidip kodu girebilirsin.',
+              `15/15 Tamamlandı! Son Parça: ${this.basementClues[2].codePart}`,
+              `Çıkış kodu tamamlandı (${fullCode})! Tüm mühürler hazırsa doğu ucundaki Çıkış Geçidine gidip kodu girebilirsin.`,
               true
             );
             this.emitSnapshot();
@@ -4718,9 +5101,10 @@ export class HospitalEngine {
         this.flashlightBattery = 100;
         this.audio.playKeyPickup();
         const doneCount = this.getBasementSolvedCount();
+        const parts = this.basementClues.map((c) => c.codePart).join(' · ');
         this.say(
           'Zaman Monoliti',
-          `Fener pilin %100 doldu! Bodrum Bulmacaları: ${doneCount}/15 · Çıkış kodu parçaları: 49 · 17 · 83.`
+          `Fener pilin %100 doldu! Bodrum Bulmacaları: ${doneCount}/15 · Çıkış kodu parçaları: ${parts}.`
         );
         this.emitSnapshot();
       },
@@ -4774,12 +5158,14 @@ export class HospitalEngine {
           this.say('Çıkış Geçidi Kilitli', `Eksik mühür/parça var: ${missingSeals.join(', ')}.`);
           return;
         }
+        const [p1, p2, p3] = this.basementClues.map((c) => c.codePart);
+        const fullCode = `${p1}${p2}${p3}`;
         this.openPuzzle({
           kind: 'basement_exit_code',
           title: 'Bodrum · Zaman Birleştirme Kilidi (6 Hane)',
-          description: '15 bodrum kilidinin ardından Bölme A (49), Bölme B (17) ve Bölme J (83) kodlarını sırayla gir.',
-          hint: 'İpucu: 49 · 17 · 83 parçalarını birleştir (Çanta’dan da kontrol edebilirsin).',
-          expectedCode: '491783',
+          description: `15 bodrum kilidinin ardından Bölme A (${p1}), Bölme B (${p2}) ve Bölme J (${p3}) kodlarını sırayla gir.`,
+          hint: `İpucu: ${p1} · ${p2} · ${p3} parçalarını birleştir (Çanta’dan da kontrol edebilirsin).`,
+          expectedCode: fullCode,
           onSolve: () => {
             this.triggerWorldMerge();
           },
@@ -5898,19 +6284,24 @@ export class HospitalEngine {
     if (!window.localStorage.getItem(SAVE_STORAGE_KEY)) {
       this.generateRandomCodes();
     }
+    this.applyPlayerProfileAppearance();
     this.clock.getDelta();
     this.started = true;
     this.audio.init();
     this.audio.setFloorAtmosphere(this.currentFloor);
     this.requestPointerLock();
+    const displayName = this.playerProfile.name || DEFAULT_PLAYER_PROFILE.name;
     this.say(
-      'Hastane Girişi',
-      'Şifa Hastanesi’nin önündesin. Otomatik cam kapıya doğru yürü ve içeri gir. (Doktor & hemşire odalarının çıkma saatlerini Çanta’dan takip edebilirsin.)'
+      `Hastane Girişi · ${displayName}`,
+      `Hoş geldin ${displayName} (${this.playerProfile.badgeNo}). Şifa Hastanesi’nin önündesin; otomatik cam kapıya doğru yürü ve içeri gir.`
     );
     this.emitSnapshot();
   }
 
-  startNewGame(): void {
+  startNewGame(profile?: Partial<PlayerProfile>): void {
+    if (profile) {
+      this.setPlayerProfile(profile);
+    }
     this.deleteSave();
     this.generateRandomCodes();
     this.start();
@@ -5945,6 +6336,7 @@ export class HospitalEngine {
         keysFound: parsed.keysFoundIds?.length ?? 0,
         elapsedSeconds: Math.floor(parsed.elapsedSeconds ?? 0),
         worldsMerged: Boolean(parsed.worldsMerged),
+        playerName: parsed.playerProfile?.name,
       };
     } catch {
       this.saveSummary = null;
@@ -5988,10 +6380,13 @@ export class HospitalEngine {
         treatedPatientIds: Array.from(this.treatedPatients),
         labSamplesFoundIds: Array.from(this.labSamples),
         code5139: this.code5139,
+        code5132: this.code5132,
         xrayCode: this.xrayCode,
         archiveCode: this.archiveCode,
         psychDialAnswer: [...this.psychDialAnswer],
+        hasEcho5132: this.hasEcho5132,
         basementCluesData: this.basementClues.map((c) => ({ id: c.id, codePart: c.codePart, found: c.found })),
+        playerProfile: { ...this.playerProfile },
       };
       window.localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(data));
       this.lastSavedAt = data.savedAt;
@@ -6055,10 +6450,16 @@ export class HospitalEngine {
       this.treatedPatients = new Set(d.treatedPatientIds ?? []);
       this.labSamples = new Set(d.labSamplesFoundIds ?? []);
       if (d.code5139) this.code5139 = d.code5139;
+      if (d.code5132) this.code5132 = d.code5132;
       if (d.xrayCode) this.xrayCode = d.xrayCode;
       if (d.archiveCode) this.archiveCode = d.archiveCode;
       if (Array.isArray(d.psychDialAnswer) && d.psychDialAnswer.length === 4) {
         this.psychDialAnswer = [...d.psychDialAnswer];
+      }
+      this.hasEcho5132 = Boolean(d.hasEcho5132);
+      if (d.playerProfile) {
+        this.playerProfile = this.sanitizeProfile(d.playerProfile);
+        this.applyPlayerProfileAppearance();
       }
       if (Array.isArray(d.basementCluesData)) {
         const map = new Map(d.basementCluesData.map((bc) => [bc.id, bc]));
@@ -6070,15 +6471,11 @@ export class HospitalEngine {
           }
         });
       }
-      this.papers5139.forEach((p) => {
-        if (p.cipherIndex !== undefined) {
-          p.cipherDigit = this.code5139[p.cipherIndex];
-        }
-      });
       const bClueSet = new Set(d.basementCluesFoundIds ?? []);
       this.basementClues.forEach((c) => {
         c.found = bClueSet.has(c.id);
       });
+      this.syncDynamicCodeClues();
 
       const hidSet = new Set(d.hiddenDoorsOpenedIds ?? []);
       for (const hd of this.hiddenDoors) {
@@ -6818,23 +7215,27 @@ export class HospitalEngine {
     const minutes = Math.floor(this.elapsedSeconds / 60);
     const secs = Math.floor(this.elapsedSeconds % 60);
     const timeStr = `${minutes} dk ${secs} sn`;
+    const echoNote = this.hasEcho5132
+      ? ' Oda 5132’nin 01:53 Zaman Yankısı Kristalini de ele geçirdin — yörünge sinyali bir sonraki güncellemede seni bekliyor!'
+      : '';
 
+    const pName = this.playerProfile.name || DEFAULT_PLAYER_PROFILE.name;
     if (this.worldsMerged && this.hasAntidote) {
       this.endingGood = true;
       this.endingTitle = 'BİRLEŞİK EVREN · 3 MİLYAR YIL SONRA KURTULUŞ';
-      this.endingText = `Hem 11 katlı Şifa Hastanesi’nin 11 anahtarı ve 5139 Antidotunu hem de 3 milyar yıl sonraki Bodrum’un Zaman Çekirdeğini birleştirerek zaman döngüsünü tamamen kırdın! (${timeStr})`;
+      this.endingText = `${pName} (${this.playerProfile.badgeNo}), hem 11 katlı Şifa Hastanesi’nin 11 anahtarı ve 5139 Antidotunu hem de 3 milyar yıl sonraki Bodrum’un Zaman Çekirdeğini birleştirerek zaman döngüsünü tamamen kırdın!${echoNote} (${timeStr})`;
     } else if (this.worldsMerged) {
       this.endingGood = true;
       this.endingTitle = 'BİRLEŞİK BOYUT · ZAMAN KAÇIŞI';
-      this.endingText = `3 milyar yıl sonraki Bodrum’dan sağ çıkıp iki oyunu birleştirdin ve 11 anahtarla hastanenin teras kapısından kaçtın! (${timeStr})`;
+      this.endingText = `${pName}, 3 milyar yıl sonraki Bodrum’dan sağ çıkıp iki oyunu birleştirdin ve 11 anahtarla hastanenin teras kapısından kaçtın!${echoNote} (${timeStr})`;
     } else if (this.hasAntidote) {
       this.endingGood = true;
       this.endingTitle = 'GERÇEK KURTULUŞ · 5139 ANTİDOT SONU';
-      this.endingText = `11 katlı Şifa Hastanesi’nin tüm gizli kapılarını açtın, 11 anahtarı topladın, Kat 10 Laboratuvarını ve Kat 11’deki 2 zorlu mührü kırıp Oda 5139’daki Antidot Protokolünü ele geçirdin! (${timeStr})`;
+      this.endingText = `${pName}, 11 katlı Şifa Hastanesi’nin tüm gizli kapılarını açtın, 11 anahtarı topladın, Kat 10 Laboratuvarını ve Kat 11’deki mühürleri kırıp Oda 5139’daki Antidot Protokolünü ele geçirdin!${echoNote} (${timeStr})`;
     } else {
       this.endingGood = true;
       this.endingTitle = '11 KATTAN KAÇIŞ';
-      this.endingText = `11 kat boyunca tüm gizli kapıları bulup 11 anahtarı toplayarak teras kapısından sağ çıktın! Oda 5139’un sırrı ise içeride keşfedilmeyi bekliyor... (${timeStr})`;
+      this.endingText = `${pName}, 11 kat boyunca tüm gizli kapıları bulup 11 anahtarı toplayarak teras kapısından sağ çıktın! Oda 5139 ve Oda 5132’nin sırrı ise içeride keşfedilmeyi bekliyor...${echoNote} (${timeStr})`;
     }
     this.emitSnapshot();
   }
@@ -6966,7 +7367,10 @@ export class HospitalEngine {
       if (!this.puzzlesSolved.has('base_p13')) return `Bodrum ${tag}: Bölme H 43 kg İki Kefeli Teraziyi (13/15) dengele`;
       if (!this.puzzlesSolved.has('base_p14')) return `Bodrum ${tag}: Bölme I 5x5 Usta Güç Matrisini (14/15) çöz`;
       if (!this.puzzlesSolved.has('base_p15')) return `Bodrum ${tag}: Bölme J Büyük Sürgü Kilidini (15/15) çöz`;
-      if (!this.worldsMerged) return '15/15 Tamam! Doğu ucundaki Çıkış Geçidine 491783 gir ve Küllerden 3D’ye çık!';
+      if (!this.worldsMerged) {
+        const baseCode = this.basementClues.map((c) => c.codePart).join('');
+        return `15/15 Tamam! Doğu ucundaki Çıkış Geçidine ${baseCode} gir ve Küllerden 3D’ye çık!`;
+      }
       return 'Doğu geçidinden Küllerden 3D dış dünyasına çık ya da asansörle Kat 11’e dön!';
     }
     if (this.inInner5139) {
@@ -6983,7 +7387,7 @@ export class HospitalEngine {
       return 'Asansörle Kat 2’ye (Radyoloji) çık';
     }
     if (this.currentFloor === 2) {
-      if (!this.puzzlesSolved.has('xray_code')) return 'Röntgen kodunu (4829) Oda 205’e gir';
+      if (!this.puzzlesSolved.has('xray_code')) return 'Kuzey odalarındaki röntgen kodunu okuyup Oda 205’e gir';
       if (!this.keys[1].found) return 'Oda 206 gizli kapısından Anahtar 2’yi al';
       if (!this.unlockedFloors.has(3)) return 'Oda 207’den Kat 3 Asansör Kartını al';
       return 'Asansörle Kat 3’e (Yoğun Bakım) çık';
@@ -7025,7 +7429,7 @@ export class HospitalEngine {
       return 'Asansörle Kat 9’a (Başhekimlik) çık';
     }
     if (this.currentFloor === 9) {
-      if (!this.puzzlesSolved.has('archive_cipher')) return 'Duvar kodlarıyla (6194) Oda 907 Başhekimlik kilidini çöz';
+      if (!this.puzzlesSolved.has('archive_cipher')) return 'Kuzey duvarındaki 4 altın kodu okuyup Oda 907 Başhekimlik kilidini çöz';
       if (!this.keys[8].found) return 'Oda 901 portresi arkasından Anahtar 9’u al';
       if (!this.unlockedFloors.has(10)) return 'Oda 906’dan Kat 10 · 5139 Biyo-Laboratuvar Kartını al';
       return 'Asansörle Kat 10 (5139 Biyo-Laboratuvarı)’na çık';
@@ -7043,14 +7447,15 @@ export class HospitalEngine {
       if (!this.unlockedFloors.has(11)) {
         return 'Oda 1003 tezgâhından Kat 11 (Oda 5139) Kartını al';
       }
-      return 'Asansörle son kata (Kat 11 · Oda 5139) çık!';
+      return 'Asansörle son kata (Kat 11 · Oda 5139 & 5132) çık!';
     }
-    // Floor 11 (3 rooms: 1101, 1102, 5139)
+    // Floor 11 (4 rooms: 1101, 1102, 5139, 5132)
     const seals = ['seal_1101', 'seal_1102'].filter((id) =>
       this.puzzlesSolved.has(id)
     ).length;
-    if (seals < 2) return `Oda 1101 (Boru) ve Oda 1102 (Çark) mühürlerini çöz (${seals}/2)`;
-    if (!this.puzzlesSolved.has('door_5139')) return '6 Şifre Kâğıdındaki kodla (730592) Oda 5139’u aç';
+    if (seals < 2) return `Oda 1101 (Boru) ve Oda 1102 (Çark) mühürlerini çöz (${seals}/2) · Karşıda Oda 5132’yi de keşfet!`;
+    if (!this.puzzlesSolved.has('door_5139')) return '6 Şifre Kâğıdındaki kodla Oda 5139’u aç (veya Oda 5132’yi çöz)';
+    if (!this.hasEcho5132) return 'Oda 5132’yi açıp 01:53 Zaman Yankısı Kristalini al (veya 11. Anahtara geç)';
     if (!this.keys[10].found) return 'Oda 1102 arka duvarındaki gizli panelden 11. Anahtarı al';
     if (keysCount < 11) return `Eksik anahtarları topla (${keysCount}/11) — Asansörle alt katlara in`;
     return 'Batı ucundaki Son Teras Tahliye Kapısını aç!';
@@ -7421,7 +7826,8 @@ export class HospitalEngine {
       // Player movement
       if (!this.isHiding) {
         const sprinting = Boolean(this.keyMap['ShiftLeft'] || this.keyMap['ShiftRight']);
-        const speed = (sprinting ? 5.8 : 3.9) * dt;
+        const speedMul = this.playerProfile.trait === 'hizli' ? 1.14 : 1.0;
+        const speed = (sprinting ? 5.8 : 3.9) * speedMul * dt;
         let mx = 0;
         let mz = 0;
         if (this.keyMap['KeyW'] || this.keyMap['ArrowUp']) mz -= 1;
@@ -7708,11 +8114,13 @@ export class HospitalEngine {
 
       // Flashlight battery & eerie flicker
       if (this.flashlightOn && !this.isHiding) {
-        this.flashlightBattery = Math.max(12, this.flashlightBattery - dt * 0.25);
+        const drainRate = this.playerProfile.trait === 'enerjik' ? 0.14 : 0.25;
+        this.flashlightBattery = Math.max(12, this.flashlightBattery - dt * drainRate);
         const flicker = this.stalkerDanger > 0.55 && Math.sin(this.elapsedSeconds * 34) > 0.6 ? 0.35 : 1;
         this.flashlight.intensity = 4.6 * flicker;
       } else {
-        this.flashlightBattery = Math.min(100, this.flashlightBattery + dt * 2.5);
+        const chargeRate = this.playerProfile.trait === 'enerjik' ? 3.8 : 2.5;
+        this.flashlightBattery = Math.min(100, this.flashlightBattery + dt * chargeRate);
         this.flashlight.intensity = 0;
       }
 
@@ -7937,7 +8345,7 @@ export class HospitalEngine {
 
       // Nearest Interactable check
       this.nearInteractable = null;
-      let bestDist = 2.6;
+      let bestDist = this.playerProfile.trait === 'dikkatli' ? 2.95 : 2.6;
       for (const ix of this.interactables) {
         if (ix.floor !== activeFloor || !ix.isAvailable()) continue;
         const pos = ix.getPos ? ix.getPos() : ix;
@@ -8002,7 +8410,15 @@ export class HospitalEngine {
     // Calm night-watch detection (never catches player inside elevator cabin)
     const inElevator = this.player.x >= 23.9 || this.elevatorPhase !== 'idle';
     const inSameCorridor = Math.abs(this.player.z - FLOOR_Z[this.currentFloor]) < 2.4;
-    const canSee = !this.isHiding && !inElevator && dist < (this.flashlightOn ? 9.0 : 4.5) && inSameCorridor;
+    const detectLimit =
+      this.playerProfile.trait === 'dikkatli'
+        ? this.flashlightOn
+          ? 7.0
+          : 3.3
+        : this.flashlightOn
+        ? 9.0
+        : 4.5;
+    const canSee = !this.isHiding && !inElevator && dist < detectLimit && inSameCorridor;
 
     if (canSee) {
       if (!st.chasing && st.alertCooldown <= 0) {
@@ -8159,9 +8575,13 @@ export class HospitalEngine {
       basementClues: this.basementClues.map((c) => ({ ...c })),
       basementCoreFound: this.basementCoreFound,
       basementHiddenKeyFound: this.basementHiddenKeyFound,
+      hasEcho5132: this.hasEcho5132,
+      code5132Revealed: this.puzzlesSolved.has('puzzle_5132_matrix'),
+      code5132Value: this.code5132,
       hasSave: this.saveSummary !== null,
       saveSummary: this.saveSummary,
       lastSavedAt: this.lastSavedAt,
+      playerProfile: { ...this.playerProfile },
     });
   }
 
