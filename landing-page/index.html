@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Küllerden 5139 — 3D Hayatta Kalma ve Gizem Oyunu</title>
-  <meta name="description" content="Küllerden 5139: 11 katlı Şifa Hastanesi'ndeki kilitli kapılardan Oda 5139'un sırrına ve 3 milyar yıl sonraki dış dünyaya uzanan birinci şahıs 3D hayatta kalma ve bulmaca oyunu." />
-  <meta property="og:title" content="Küllerden 5139 — 3D Hayatta Kalma ve Gizem Oyunu" />
+  <title>KÜLLERDEN 5139 — Android Mobil Hayatta Kalma ve Bulmaca Oyunu</title>
+  <meta name="description" content="Küllerden 5139: Android mobil cihazlar için geliştirilmiş 11 katlı Şifa Hastanesi ve 3 milyar yıl sonraki dış dünyaya uzanan birinci şahıs 3D hayatta kalma ve gizem oyunu." />
+  <meta property="og:title" content="KÜLLERDEN 5139 — Android Mobil Hayatta Kalma ve Bulmaca Oyunu" />
   <meta property="og:description" content="11 katlı Şifa Hastanesi'nde şifreleri çöz, Oda 5139'un sırrını keşfet ve 3 milyar yıl sonraki dış dünyada hayatta kal." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://kullerden5139.github.io/" />
@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" href="assets/logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Outfit:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Outfit:wght@600;750;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -29,7 +29,6 @@
         <a href="oyun-bilgileri.html">Oyun Bilgileri</a>
         <a href="galeri.html">Galeri</a>
         <a href="gizlilik-politikasi.html">Gizlilik Politikası</a>
-        <a href="site-haritasi.html">Site Haritası</a>
       </nav>
 
       <div class="header-actions">
@@ -48,165 +47,143 @@
         <a href="oyun-bilgileri.html">Oyun Bilgileri</a>
         <a href="galeri.html">Galeri</a>
         <a href="gizlilik-politikasi.html">Gizlilik Politikası</a>
-        <a href="site-haritasi.html">Site Haritası</a>
       </nav>
-      <a href="https://play.google.com/store/apps/details?id=com.kullerden.oyun" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+      <a href="https://play.google.com/store/apps/details?id=com.kullerden.oyun" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="width: 100%; margin-top: 12px;">
         Google Play'den İndir
       </a>
     </div>
   </header>
 
   <main>
-    <section class="section">
+    <!-- Centered Hero Showcase with Big Game Title & Logo -->
+    <section class="section" style="padding-top: 48px; padding-bottom: 32px; text-align: center;">
+      <div class="container" style="max-width: 900px; margin-inline: auto; display: flex; flex-direction: column; align-items: center;">
+        <div style="width: 110px; height: 110px; border-radius: 26px; overflow: hidden; border: 2px solid rgba(234, 88, 12, 0.45); box-shadow: 0 0 35px rgba(234, 88, 12, 0.35); margin-bottom: 22px; background: #0c1518;">
+          <img src="assets/logo.png" alt="Küllerden 5139 Büyük Logo" style="width: 100%; height: 100%; object-fit: cover;" />
+        </div>
+
+        <div class="kicker" style="letter-spacing: 0.2em; text-transform: uppercase;">Android Mobil Özel 3D Hayatta Kalma Oyunu</div>
+        <h1 style="font-family: var(--font-display); font-size: clamp(2.6rem, 5.5vw, 4.2rem); font-weight: 800; line-height: 1.05; letter-spacing: -0.025em; color: #ffffff; text-transform: uppercase; margin: 0 0 16px; text-shadow: 0 4px 30px rgba(234, 88, 12, 0.25);">
+          KÜLLERDEN 5139
+        </h1>
+
+        <p style="font-size: 1.05rem; color: var(--text-secondary); max-width: 62ch; margin: 0 auto 28px; line-height: 1.7;">
+          Şifa Hastanesi'nin kilitli katlarında geçen gece nöbetinden, 3 milyar yıl sonraki kızıl dış dünyaya uzanan sürükleyici birinci şahıs mobil gerilim ve bulmaca deneyimi.
+        </p>
+
+        <div class="hero-actions" style="justify-content: center; margin-bottom: 20px;">
+          <a href="https://play.google.com/store/apps/details?id=com.kullerden.oyun" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="padding: 12px 28px; font-size: 0.95rem;">
+            Google Play'den İndir
+          </a>
+          <button type="button" data-open-apk-modal class="btn btn-secondary" style="padding: 12px 26px; font-size: 0.95rem;">
+            APK İndir (Android)
+          </button>
+        </div>
+
+        <div class="meta-line" style="justify-content: center;">
+          <span style="color: var(--accent-amber);">Android 8.0+ Mobil Uyumlu</span>
+          <span aria-hidden="true">·</span>
+          <span>Dokunmatik Ekran Optimizasyonu</span>
+          <span aria-hidden="true">·</span>
+          <span>Çevrimdışı Kayıt</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Hero Feature Banner -->
+    <section class="section-tight">
       <div class="container">
-        <div class="hero-grid">
-          <div>
-            <div class="kicker">Emir Arda SAĞLAM · Bağımsız 3D Hayatta Kalma &amp; Bulmaca</div>
-            <h1 class="hero-title">11 Katlı Hastaneden 3 Milyar Yıl Sonrasına</h1>
-            <p class="lead-copy">
-              Gece nöbetinde başlayan bir gizem, seni kilitli Şifa Hastanesi koridorlarından gizli Oda 5139'a ve insanlığın külleri üzerine kurulan 3 milyar yıl sonraki dış dünyaya sürükler.
-            </p>
-
-            <div class="hero-actions">
-              <a href="https://play.google.com/store/apps/details?id=com.kullerden.oyun" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
-                Google Play'de İndir
-              </a>
-              <button type="button" data-open-apk-modal class="btn btn-secondary">
-                APK İndir (Android)
-              </button>
-              <a href="oyun-bilgileri.html" class="btn btn-teal">
-                Oyun Bilgileri
-              </a>
-            </div>
-
-            <div class="meta-line">
-              <span>Android 8.0+</span>
-              <span aria-hidden="true">·</span>
-              <span>Ücretsiz</span>
-              <span aria-hidden="true">·</span>
-              <span>Türkçe Arayüz ve Ses</span>
-              <span aria-hidden="true">·</span>
-              <span>Otomatik Yerel Kayıt</span>
-            </div>
-          </div>
-
-          <div class="hero-media">
-            <img src="assets/hero-hospital.jpg" alt="Küllerden 5139 — Şifa Hastanesi karanlık koridor sahnesi" referrerpolicy="no-referrer" onerror="this.parentElement.innerHTML='<div class=&quot;img-fallback&quot;>Şifa Hastanesi · Küllerden 5139</div>'" />
-            <div class="media-scrim">
-              <div class="media-caption">Şifa Hastanesi gece nöbeti · El feneri ile keşif ve mekanik kilitler</div>
-            </div>
+        <div class="hero-media" style="max-width: 1040px; margin-inline: auto;">
+          <img src="assets/hero-hospital.jpg" alt="Küllerden 5139 oyun içi Şifa Hastanesi koridoru" referrerpolicy="no-referrer" onerror="this.parentElement.innerHTML='<div class=&quot;img-fallback&quot;>Şifa Hastanesi · Mobil 3D Deneyim</div>'" />
+          <div class="media-scrim">
+            <div class="media-caption">Android ekranlarına özel dokunmatik yön topacı ve akıcı 60 FPS Three.js motoru</div>
           </div>
         </div>
 
-        <div class="spec-strip">
+        <div class="spec-strip" style="max-width: 1040px; margin-inline: auto;">
           <div>
             <div class="spec-value tabular">11 Kat</div>
-            <div class="spec-label">Benzersiz tıbbi bölüm ve gizli kapılar</div>
+            <div class="spec-label">Şifa Hastanesi koridorları</div>
           </div>
           <div>
             <div class="spec-value tabular">15+ Tür</div>
-            <div class="spec-label">Mekanik, boru, çark ve şifre bulmacaları</div>
+            <div class="spec-label">Mekanik kilit ve bulmaca</div>
           </div>
           <div>
             <div class="spec-value tabular">3 Milyar Yıl</div>
-            <div class="spec-label">Bodrum zaman sığınağı ve açık dış dünya</div>
+            <div class="spec-label">Bodrum ve dış dünya bölümü</div>
           </div>
           <div>
-            <div class="spec-value tabular">60 FPS</div>
-            <div class="spec-label">Three.js &amp; Capacitor mobil optimizasyonu</div>
+            <div class="spec-value tabular">Mobil</div>
+            <div class="spec-label">Tam ekran Android APK &amp; AAB</div>
           </div>
         </div>
       </div>
     </section>
 
+    <!-- Bento Highlights -->
     <section class="section divider-top">
       <div class="container">
-        <h2 class="section-title">İki Büyük Bölüm, Tek Kesintisiz Hikâye</h2>
-        <p class="lead-copy">
-          Küllerden 5139; kapalı alan gerilimini derin mekanik bulmacalarla, ardından gelen 3B açık dünya hayatta kalma mücadelesiyle birleştirir.
+        <h2 class="section-title" style="text-align: center;">Mobil Oyunun Öne Çıkan Özellikleri</h2>
+        <p class="lead-copy" style="text-align: center; margin-inline: auto;">
+          Telefon ve tabletlerde en yüksek performans ve konforu sunmak için tasarlanmış mobil odaklı altyapı.
         </p>
 
-        <div class="bento-grid">
-          <article class="surface-card span-2">
-            <span class="editorial-index">01. Şifa Hastanesi &amp; Oda 5139</span>
-            <h3>Kilitli Katlarda Gece Nöbeti ve Gizli Protokol</h3>
+        <div class="bento-grid" style="margin-top: 36px;">
+          <article class="surface-card">
+            <span class="editorial-index">01. Dokunmatik Kontrol</span>
+            <h3>Tek El ve Baş Parmak Ergonomisi</h3>
             <p>
-              1. Kattan 11. Kata uzanan yolda nöbetçi eczaneden ilk yardım setleri topla, hastaları tedavi et, sigorta panolarını onar ve Oda 5139'un arkasındaki zaman sırrını açığa çıkar.
+              Sol alt köşedeki dinamik yön topacı ve sağ taraftaki büyük etkileşim düğmeleriyle telefonunu yatay tutarak rahatça hareket et ve bulmacaları çöz.
             </p>
             <div class="card-media">
-              <img src="assets/scene-oda-5139.jpg" alt="Oda 5139 gizli laboratuvar ve gizemli figür" referrerpolicy="no-referrer" />
+              <img src="assets/scene-puzzle-lock.jpg" alt="Pirinç şifre çarkı bulmacası" referrerpolicy="no-referrer" />
             </div>
           </article>
 
           <article class="surface-card">
-            <span class="editorial-index">02. Dokunmatik &amp; Klavye Uyumu</span>
-            <h3>Her Ekrana Özel Kontrol</h3>
+            <span class="editorial-index">02. Şifa Hastanesi &amp; Dış Dünya</span>
+            <h3>İki Büyük Bölüm, Kesintisiz Akış</h3>
             <p>
-              Android telefonlarda sol sanal yön topacı ve sağdaki tek dokunuşlu etkileşim tuşlarıyla tam ekran rahat oynanış; masaüstünde fare ve klavye desteği.
+              Hastaneden başlayıp 3 milyar yıl sonraki dış dünyaya uzanan hikâye, Android cihazlarda kaldığın yerden güvenle devam eder.
             </p>
             <div class="card-media">
-              <img src="assets/scene-puzzle-lock.jpg" alt="Mekanik pirinç şifre çarkı ve basınç kilidi" referrerpolicy="no-referrer" />
+              <img src="assets/scene-oda-5139.jpg" alt="Oda 5139 gizli laboratuvar" referrerpolicy="no-referrer" />
             </div>
           </article>
 
           <article class="surface-card">
-            <span class="editorial-index">03. 3 Milyar Yıl Sonra · Bodrum</span>
-            <h3>Zaman Çekirdeği ve 15 Mekanik Mühür</h3>
+            <span class="editorial-index">03. Güvenli Yerel Kayıt</span>
+            <h3>İlerlemen Hiçbir Zaman Kaybolmaz</h3>
             <p>
-              Komadan uyandıktan sonra 10 bölmeli yeraltı sığınağında lazer prizmalarını, terazileri ve kriyo devrelerini çözerek dış dünyaya açılan kapıyı kilitsiz bırak.
+              Oyun içi menüden veya kat geçişlerinde anlık kaydedilen veriler cihazında saklanır. İnternet bağlantısı olmasa bile dilediğin an kaldığın yerden sürdür.
             </p>
             <div class="card-media">
-              <img src="assets/scene-bodrum.jpg" alt="Bodrum Zaman Çekirdeği ve yeraltı sığınağı" referrerpolicy="no-referrer" />
-            </div>
-          </article>
-
-          <article class="surface-card span-2">
-            <span class="editorial-index">04. Küllerden Dış Dünya Bölümü</span>
-            <h3>Kızıl Güneş Altında Hayatta Kalma ve Üretim</h3>
-            <p>
-              Hastane bölümleri bittiğinde hikâye dış dünyada devam eder. Kaynak topla, sığınak ve fırın inşa et, aile kasetlerini dinle ve yıkık istasyondan yörüngeye uzanan sırrı tamamla.
-            </p>
-            <div class="card-media">
-              <img src="assets/scene-outer-world.jpg" alt="Küllerden dış dünya kızıl güneş ve demiryolu istasyonu" referrerpolicy="no-referrer" />
+              <img src="assets/scene-bodrum.jpg" alt="Bodrum zaman sığınağı" referrerpolicy="no-referrer" />
             </div>
           </article>
         </div>
       </div>
     </section>
 
+    <!-- Quick Store CTA Box -->
     <section class="section divider-top">
-      <div class="container">
-        <div class="two-col">
-          <div class="surface-card">
-            <span class="editorial-index">Oyunu Edin</span>
-            <h3>Resmi Mağaza ve Doğrudan Kurulum</h3>
-            <p>
-              En güncel kararlı sürüm, otomatik bulut/cihaz güncellemeleri ve güvenli indirme için Google Play Store sayfasını kullanabilir veya doğrudan imzalı APK sürüm bilgilerine ulaşabilirsin.
-            </p>
-            <div class="hero-actions" style="margin-top: 8px; margin-bottom: 0;">
-              <a href="https://play.google.com/store/apps/details?id=com.kullerden.oyun" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
-                Google Play
-              </a>
-              <button type="button" data-open-apk-modal class="btn btn-secondary">
-                APK İndirme Bilgisi
-              </button>
-            </div>
-          </div>
-
-          <div class="surface-card">
-            <span class="editorial-index">Şeffaflık ve Politika</span>
-            <h3>Google Play &amp; AdMob Uyumlu Altyapı</h3>
-            <p>
-              Oyun ilerlemen cihazında yerel olarak güvenle saklanır. İsteğe bağlı ödüllü ipucu ve enerji reklamları Google AdMob resmi SDK'sı üzerinden yayınlanır.
-            </p>
-            <div class="hero-actions" style="margin-top: 8px; margin-bottom: 0;">
-              <a href="gizlilik-politikasi.html" class="btn btn-secondary">
-                Gizlilik Politikası (TR / EN)
-              </a>
-              <a href="galeri.html" class="btn btn-teal">
-                Galeriyi İncele
-              </a>
-            </div>
+      <div class="container" style="max-width: 900px;">
+        <div class="surface-card" style="text-align: center; padding: 40px 24px; background: linear-gradient(145deg, #0d1315, #152226); border-color: rgba(234, 88, 12, 0.35);">
+          <span class="editorial-index" style="display: inline-block; margin-bottom: 8px;">Küllerden 5139 · Google Play Store</span>
+          <h2 style="font-family: var(--font-display); font-size: 1.8rem; font-weight: 700; margin: 0 0 12px; color: #ffffff;">
+            Android Cihazında Hemen Oyna
+          </h2>
+          <p style="font-size: 1rem; color: var(--text-secondary); max-width: 52ch; margin: 0 auto 24px;">
+            En kararlı sürüm güncellemeleri ve otomatik yükleme için resmi Google Play Store sayfamızı ziyaret et.
+          </p>
+          <div class="hero-actions" style="justify-content: center; margin-bottom: 0;">
+            <a href="https://play.google.com/store/apps/details?id=com.kullerden.oyun" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="padding: 12px 30px;">
+              Google Play'den İndir
+            </a>
+            <button type="button" data-open-apk-modal class="btn btn-secondary" style="padding: 12px 26px;">
+              APK İndirme Bilgisi
+            </button>
           </div>
         </div>
       </div>
@@ -222,7 +199,7 @@
             <span>Küllerden 5139</span>
           </a>
           <p style="font-size: 0.88rem; color: var(--text-secondary); max-width: 42ch; margin: 0;">
-            Emir Arda SAĞLAM tarafından geliştirilen bağımsız 3D hayatta kalma, gizem ve bulmaca oyunu.
+            Emir Arda SAĞLAM tarafından geliştirilen bağımsız mobil 3D hayatta kalma ve bulmaca oyunu.
           </p>
         </div>
 
@@ -232,17 +209,16 @@
             <li><a href="index.html">Ana Sayfa</a></li>
             <li><a href="oyun-bilgileri.html">Oyun Bilgileri &amp; Oynanış</a></li>
             <li><a href="galeri.html">Canlı Görseller &amp; Galeri</a></li>
-            <li><a href="site-haritasi.html">Görsel Site Haritası</a></li>
+            <li><a href="gizlilik-politikasi.html">Gizlilik Politikası</a></li>
           </ul>
         </div>
 
         <div>
-          <h3 class="footer-heading">Yasal &amp; Doğrulama</h3>
+          <h3 class="footer-heading">Yasal &amp; Gizlilik</h3>
           <ul class="footer-links">
-            <li><a href="gizlilik-politikasi.html">Gizlilik Politikası (Türkçe)</a></li>
-            <li><a href="gizlilik-politikasi.html?lang=en">Privacy Policy (English)</a></li>
-            <li><a href="app-ads.txt">AdMob app-ads.txt</a></li>
-            <li><a href="sitemap.xml">XML Sitemap</a></li>
+            <li><a href="gizlilik-politikasi.html">Gizlilik Politikası (TR)</a></li>
+            <li><a href="gizlilik-politikasi.html?lang=en">Privacy Policy (EN)</a></li>
+            <li><span style="font-size: 0.85rem; color: var(--text-muted);">Geliştirici: Emir Arda SAĞLAM</span></li>
           </ul>
         </div>
       </div>
@@ -262,10 +238,10 @@
         <button type="button" data-close-apk-modal class="modal-close" aria-label="Kapat">✕</button>
       </div>
       <p style="font-size: 0.92rem; color: var(--text-secondary); margin: 0 0 14px;">
-        Küllerden 5139 Android paketi (<span class="tabular">com.kullerden.oyun</span>), sabit imzalı sürüm olarak otomatik derlenir. En güvenli ve otomatik güncellenen kurulum için Google Play Store önerilir.
+        Küllerden 5139 Android mobil paketi (<span class="tabular">com.kullerden.oyun</span>), sabit imzalı sürüm olarak otomatik derlenir. En güvenli ve otomatik güncellenen kurulum için Google Play Store önerilir.
       </p>
       <ul class="clean-list" style="margin-bottom: 18px;">
-        <li><strong>Gereksinim:</strong> Android 8.0 (API 26) ve üzeri</li>
+        <li><strong>Gereksinim:</strong> Android 8.0 (API 26) ve üzeri telefon/tablet</li>
         <li><strong>İzinler:</strong> Yalnızca temel ağ ve AdMob reklam gösterimi</li>
         <li><strong>Sürüm Serisi:</strong> <span class="tabular">v1.0.x</span> (Otomatik CI/CD)</li>
       </ul>
