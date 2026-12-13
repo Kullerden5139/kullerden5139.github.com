@@ -2191,8 +2191,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
         </div>
 
         {hintText && (
-          <div className="mt-3 rounded-lg border border-[#2dd4bf]/50 bg-[#0b2421] px-3.5 py-2.5 text-center text-xs leading-relaxed text-[#a7f3d0]">
-            <span className="font-bold text-[#5eead4]">🤖 Rehber Robot Yardımı: </span>
+          <div className="mt-3 rounded-xl border-2 border-[#f59e0b]/70 bg-[#1d1207] px-4 py-3 text-center text-xs sm:text-sm font-semibold leading-relaxed text-[#fde68a] shadow-[0_0_25px_rgba(245,158,11,0.35)]">
             {hintText}
           </div>
         )}
@@ -2203,7 +2202,6 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
 
         <div className="mt-4 flex flex-wrap justify-between gap-2 border-t border-[#3a2a19] pt-3">
           <div className="flex flex-wrap items-center gap-2">
-
             <button
               type="button"
               disabled={adBusy || solvedAnim || adWatchedCount >= 3}
@@ -2215,9 +2213,9 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
               className="rounded-lg border border-[#f59e0b]/60 bg-[#2b1d09] px-3.5 py-2 text-xs font-semibold text-[#fde68a] hover:bg-[#3b280d] disabled:opacity-50 sm:text-sm"
             >
               {adWatchedCount === 0
-                ? '📺 Reklam İzle (1/3) · İpucu / Rakam'
+                ? '📺 Reklam İzle (1/3) · 1. İpucu & Hamle'
                 : adWatchedCount === 1
-                ? '📺 Reklam İzle (2/3) · Bölüm / Kısım'
+                ? '📺 Reklam İzle (2/3) · 2. İpucu & Adım'
                 : adWatchedCount === 2
                 ? '📺 Reklam İzle (3/3) · Tam Çözüm'
                 : '✓ Ödül Tamam'}
@@ -2241,55 +2239,58 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
             setShowAdPlayer(false);
             const nextCount = adWatchedCount + 1;
             setAdWatchedCount(nextCount);
+
             if (nextCount === 1) {
               if (puzzle.expectedCode) {
                 setDigits(puzzle.expectedCode[0]);
-                setHintText(`İpucu 1: Şifrenin ilk hanesi "${puzzle.expectedCode[0]}" olarak belirlendi.`);
-              } else if (puzzle.kind === 'psych_dial') {
-                setHintText(`İpucu 1: İlk çark simgesi "${SYMBOLS[psychTarget[0]]}".`);
+                setHintText(`İpucu 1: Şifrenin 1. hanesini "${puzzle.expectedCode[0]}" olarak tuşla.`);
+              } else if (puzzle.kind === 'arrow_swap') {
+                const opt = solveOptimalArrowMove(arrowSlots, arrowCountEach);
+                setSuggestedArrow(opt);
+                setHintText(opt !== null ? `İpucu 1: ${opt + 1}. yuvadaki "${arrowSlots[opt] === 'R' ? '▶' : '◀'}" okuna tıklayıp boş yuvaya kaydır (yeşil çerçeveyle parıldıyor).` : 'İpucu 1: Karşı okların üzerinden atlayarak sıradaki oku boş alana taşı.');
+              } else if (puzzle.kind === 'pipe_network') {
+                setHintText('İpucu 1: Sol üst giriş borusuna (1, 1) tıklayarak su akış yönünü sağa ve aşağı bağla.');
+              } else if (puzzle.kind === 'sliding_bolt') {
+                setHintText('İpucu 1: 2. satırdaki dikey demir bloğu yukarı kaydırarak kızıl sürgünün (◆) önünü aç.');
+              } else if (puzzle.kind === 'psych_dial' || puzzle.kind === 'coupled_gears') {
+                setHintText(`İpucu 1: 1. çarkı "${SYMBOLS[psychTarget[0]]}" sembolüne getir.`);
               } else if (puzzle.kind === 'ring_align') {
-                setHintText('İpucu 1: Tüm halkaları üstteki altın 0° çentiğine hizala.');
+                setHintText('İpucu 1: 1. halkayı üstteki altın 0° çentiğine hizala.');
               } else if (puzzle.kind === 'laser_mirrors') {
-                setHintText('İpucu 1: İlk ◈ sensör hizasına prizma yerleştir.');
-              } else if (puzzle.kind === 'toggle_matrix') {
-                setHintText('İpucu 1: Sol üstten sağ alta satır satır ilerleyerek hücreleri aktif et.');
-              } else if (puzzle.kind === 'lab_synthesis') {
-                setHintText(`İpucu 1: Valf #1'i ${LAB_SYNTHESIS_TARGETS[0]} seviyesine sabitle.`);
+                setHintText('İpucu 1: İlk ◈ sensörün önüne "/" prizması yerleştir.');
               } else {
-                setHintText('İpucu 1: Boru ağını ve kilit bağlantılarını kontrol et.');
+                setHintText('İpucu 1: Bulmacanın başlangıç parçasını doğru yöne çevir.');
               }
-              setStatusMsg('İpucu 1 açıldı.');
+              setStatusMsg('1. İpucu açıldı.');
               onSound('digit', 520);
             } else if (nextCount === 2) {
               if (puzzle.expectedCode) {
                 const half = puzzle.expectedCode.slice(0, Math.ceil(puzzle.expectedCode.length / 2));
                 setDigits(half);
-                setHintText(`İpucu 2: Şifrenin ilk yarısı "${half}" olarak girildi.`);
-              } else if (puzzle.kind === 'psych_dial') {
-                setDialValues((prev) => [psychTarget[0], psychTarget[1], prev[2], prev[3]]);
-                setHintText(`İpucu 2: İlk 2 çark hizalandı! 3. çark: "${SYMBOLS[psychTarget[2]]}"`);
-              } else if (puzzle.kind === 'ring_align') {
-                setRings((prev) => prev.map((v, i) => (i < Math.ceil(prev.length / 2) ? 0 : v)));
-                setHintText('İpucu 2: Halkaların yarısı sıfırlandı.');
-              } else if (puzzle.kind === 'toggle_matrix') {
-                setMatrixGrid((prev) =>
-                  prev.map((row, r) => (r < Math.floor(prev.length / 2) ? row.map(() => true) : [...row]))
-                );
-                setHintText('İpucu 2: Matrisin üst kısımları yeşile döndü.');
-              } else if (puzzle.kind === 'lab_synthesis') {
-                setLabLevels((prev) => [LAB_SYNTHESIS_TARGETS[0], LAB_SYNTHESIS_TARGETS[1], prev[2], prev[3]]);
-                setHintText('İpucu 2: İlk iki tüp kalibre edildi.');
+                setHintText(`İpucu 2: Şifrenin ilk yarısı (${half}) girildi. Sıradaki hanelere devam et.`);
+              } else if (puzzle.kind === 'arrow_swap') {
+                const opt = solveOptimalArrowMove(arrowSlots, arrowCountEach);
+                setSuggestedArrow(opt);
+                setHintText(opt !== null ? `İpucu 2: Sıradaki en doğru hamle olarak ${opt + 1}. yuvadaki oku hareket ettir.` : 'İpucu 2: Sol okları sola, sağ okları sağ tarafa toplayacak şekilde kaydır.');
+              } else if (puzzle.kind === 'pipe_network') {
+                setHintText('İpucu 2: Orta kısımdaki yeşil basınçlı boru hattını sağ alt köşeye doğru birleştir.');
+              } else if (puzzle.kind === 'sliding_bolt') {
+                setHintText('İpucu 2: Kızıl sürgüyü (◆) sağa doğru orta çıkış kanalına kaydır.');
+              } else if (puzzle.kind === 'psych_dial' || puzzle.kind === 'coupled_gears') {
+                setHintText('İpucu 2: 2. ve 3. çarkları hedef sembollere kilitle.');
               } else {
-                setHintText('İpucu 2: Çark ve kilit mekanizmasını ilerlet.');
+                setHintText('İpucu 2: Ara bağlantıları sırasıyla hizala.');
               }
-              setStatusMsg('İpucu 2 açıldı.');
+              setStatusMsg('2. İpucu açıldı.');
               onSound('gear', 600);
             } else {
               if (puzzle.expectedCode) {
                 setDigits(puzzle.expectedCode);
-                setHintText(`Tam Çözüm: Şifre (${puzzle.expectedCode}) otomatik girildi.`);
+                setHintText(`Tam Çözüm: Şifrenin tamamı (${puzzle.expectedCode}) otomatik girildi.`);
+              } else if (puzzle.kind === 'arrow_swap') {
+                setHintText('Tam Çözüm: Tüm oklar kendi taraflarında kilitlendi!');
               } else {
-                setHintText('Tam Çözüm: Kilit mekanizması çözüldü.');
+                setHintText('Tam Çözüm: Kilit mekanizması tamamen çözüldü!');
               }
               triggerSuccess('Tam çözüm uygulandı!');
             }
