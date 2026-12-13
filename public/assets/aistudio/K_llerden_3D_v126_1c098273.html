@@ -32,7 +32,7 @@ button{font:inherit;font-weight:700;color:var(--tx);background:var(--pn);border:
 button:active:not(:disabled){background:var(--ember);color:#111}button:focus-visible{outline:2px solid var(--ember)}button:disabled{opacity:.4}
 #fade,#flash,#hurt{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .8s}
 #flash{background:#fff;transition:none}#hurt{background:radial-gradient(transparent 40%,#a00);transition:opacity .4s}
-.pop{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:min(94vw,440px);max-height:min(58vh,460px);overflow:auto;display:none;z-index:7}
+.pop{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:min(94vw,440px);max-height:min(86vh,640px);overflow:auto;display:none;z-index:7}
 .pop h3{position:relative;padding-right:34px}
 .xb{position:absolute;top:-2px;right:-2px;width:30px;min-height:30px;padding:0;text-align:center;line-height:1}
 #bk{position:fixed;inset:0;background:rgba(6,7,10,.4);display:none;z-index:6}
@@ -67,7 +67,7 @@ button:active:not(:disabled){background:var(--ember);color:#111}button:focus-vis
 <div id="fr" class="pn pop"><h3>Fırın <small>· külçe, çelik, cam, pişirme</small><button class="xb" data-close>✕</button></h3><div id="frl"></div></div>
 <div id="dl" class="pn pop"><h3 id="dn"></h3><p id="dt" style="font-family:Newsreader,Georgia,serif;margin:0 0 8px"></p><div id="db"></div></div><div id="lb"></div>
 <button id="pb" class="pn" style="position:fixed;right:10px;bottom:calc(200px + env(safe-area-inset-bottom,0px));width:44px;min-height:44px;z-index:6">☰</button>
-<div id="pm" class="pn pop"><h3>Menü</h3><div id="pmInfo" style="font-size:13px;margin:6px 0 10px;color:var(--mut)"></div><button id="pmResume">Devam et</button><button id="pmSave">💾 Kaydet</button><button id="pmAdPack" style="border-color:#d97706;color:#fde68a">📺 Reklam İzle · Yardım Paketi</button><button id="pmWear">🎽 Giyim</button><button id="pmRestart">Yeniden başla</button></div>
+<div id="pm" class="pn pop"><h3>Menü</h3><div id="pmInfo" style="font-size:13px;margin:6px 0 10px;color:var(--mut)"></div><button id="pmResume">Devam et</button><button id="pmSave">💾 Kaydet</button><button id="pmSaveQuit" style="border-color:#ea580c;color:#fdba74;background:rgba(234,88,12,0.18);font-weight:bold">💾 Kaydet ve Çık (Ana Menü)</button><button id="pmRate" style="border-color:#f59e0b;color:#fde68a">⭐ Oyuna Puan Ver</button><button id="pmFeedback" style="border-color:#0d9488;color:#99f6e4">💬 Geri Bildirim</button><button id="pmDev" style="border-color:#38bdf8;color:#bae6fd">👤 Geliştirici: Emir Arda SAĞLAM</button><button id="pmAdPack" style="border-color:#d97706;color:#fde68a">📺 Reklam İzle · Yardım Paketi</button><button id="pmWear">🎽 Giyim</button><button id="pmRestart" style="border-color:#475569;color:#94a3b8">🔄 Yeniden başla</button><button id="pmQuitApp" style="border-color:#ef4444;color:#fca5a5;background:rgba(239,68,68,0.15);font-weight:bold">🚪 Oyundan Çık</button></div>
 <div id="err" class="pn pop" style="border:1px solid #d9634a"><h3>Bir sorun oluştu</h3><p id="errt" style="font-size:13px;color:var(--mut);word-break:break-word"></p><button id="errRestart">Yeniden başla</button></div>
 <div id="fade"></div><div id="flash"></div><div id="hurt"></div>
 <div id="ov" style="display:none"><div><h1 id="oh">Küllerden</h1><p id="ot"></p><button id="ob">Devam</button></div></div>
@@ -1041,6 +1041,32 @@ requestAnimationFrame(tick);
 </script>
 <script>
 $("pmSave").addEventListener("click",()=>{save();const b=$("pmSave");b.textContent="✔ Kaydedildi";setTimeout(()=>b.textContent="💾 Kaydet",1500);msg("Oyun kaydedildi.")});
+const _bindK3dBtn=(id,fn)=>{const el=$(id);if(el)el.addEventListener("click",fn)};
+_bindK3dBtn("pmSaveQuit",()=>{
+  try{save()}catch(e){}
+  const b=$("pmSaveQuit");if(b)b.textContent="✔ Kaydedildi, Çıkılıyor...";
+  msg("Oyun kaydedildi, Ana Menüye dönülüyor...");
+  try{window.parent.postMessage({type:"k3d-exit-to-menu"},"*")}catch(e){}
+  setTimeout(()=>{paused=false;pm.style.display="none";$("bk").style.display="none"},350);
+});
+_bindK3dBtn("pmRate",()=>{
+  try{window.parent.postMessage({type:"k3d-open-game-menu",tab:"rate"},"*")}catch(e){}
+  paused=false;pm.style.display="none";$("bk").style.display="none";
+});
+_bindK3dBtn("pmFeedback",()=>{
+  try{window.parent.postMessage({type:"k3d-open-game-menu",tab:"feedback"},"*")}catch(e){}
+  paused=false;pm.style.display="none";$("bk").style.display="none";
+});
+_bindK3dBtn("pmDev",()=>{
+  try{window.parent.postMessage({type:"k3d-open-game-menu",tab:"contact"},"*")}catch(e){}
+  paused=false;pm.style.display="none";$("bk").style.display="none";
+});
+_bindK3dBtn("pmQuitApp",()=>{
+  if(confirm("Oyundan çıkmak istediğinize emin misiniz? İlerlemeniz kaydedilecek.")){
+    try{save()}catch(e){}
+    try{window.parent.postMessage({type:"k3d-quit-app"},"*")}catch(e){}
+  }
+});
 $("pmAdPack").addEventListener("click",async()=>{
   const b=$("pmAdPack");
   if(b.disabled)return;

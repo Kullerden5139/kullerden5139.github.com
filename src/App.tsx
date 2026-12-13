@@ -18,6 +18,7 @@ import {
   Volume2,
   VolumeX,
   Zap,
+  Menu,
 } from 'lucide-react';
 import kullerdenLogo from './assets/images/kullerden_phoenix_logo_1796582588622.jpg';
 import soaringPhoenix from './assets/images/kullerden_soaring_phoenix_1796583511238.jpg';
@@ -33,6 +34,7 @@ import { CharacterCustomizeCard } from './components/CharacterCustomizeCard';
 import { ComaCutsceneOverlay } from './components/ComaCutsceneOverlay';
 import { ConfrontationModal } from './components/ConfrontationModal';
 import { ElevatorModal } from './components/ElevatorModal';
+import { GameMenuModal, type MenuTab } from './components/GameMenuModal';
 import { IntroTrailerOverlay } from './components/IntroTrailerOverlay';
 import { JournalModal } from './components/JournalModal';
 import { KullerdenOverlay } from './components/KullerdenOverlay';
@@ -48,6 +50,15 @@ export default function App() {
   const [snap, setSnap] = useState<GameSnapshot | null>(null);
   const [saveFlash, setSaveFlash] = useState(false);
   const [showIntroTrailer, setShowIntroTrailer] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuInitialTab, setMenuInitialTab] = useState<MenuTab>('main');
+
+  const handleToggleMenu = (open?: boolean, tab?: MenuTab) => {
+    if (tab) setMenuInitialTab(tab);
+    const next = open !== undefined ? open : !(menuOpen || snap?.menuOpen);
+    setMenuOpen(next);
+    engineRef.current?.toggleMenu(next);
+  };
 
   useEffect(() => {
     void initAds();
@@ -73,18 +84,6 @@ export default function App() {
       void hideMenuBanner();
     }
   }, [shouldShowMenuBanner]);
-
-  const handleEnterKullerden = () => {
-    void showInterstitial('enter_kullerden').finally(() => {
-      engineRef.current?.enterKullerden();
-    });
-  };
-
-  const handleReturnFromKullerden = (target: 'hospital' | 'basement') => {
-    void showInterstitial('return_from_kullerden').finally(() => {
-      engineRef.current?.returnFromKullerden(target);
-    });
-  };
 
   const handleRestartAfterEnding = () => {
     void showInterstitial('game_over_restart').finally(() => {
@@ -239,17 +238,6 @@ export default function App() {
 
               {/* Top-Right Utility Controls */}
               <div className="pointer-events-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
-                {snap.worldsMerged && (
-                  <button
-                    onClick={handleEnterKullerden}
-                    title="Küllerden 3D Dış Dünyasına Geç"
-                    className="flex h-9 items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-[#f0a830]/75 bg-[#241908]/90 px-2.5 text-xs font-semibold text-[#ffe4ad] transition-colors hover:border-[#ffd9a0] hover:bg-[#33230b] sm:px-3"
-                  >
-                    <Flame className="h-3.5 w-3.5 text-[#f0a830]" />
-                    <span>Dış Dünya</span>
-                  </button>
-                )}
-
                 <button
                   onClick={handleManualSave}
                   title="İlerlemeyi Kaydet"
@@ -292,6 +280,16 @@ export default function App() {
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#2a3f3d] bg-[#0a1213]/85 text-[#cfe0dd] hover:border-[#4fd1c5]"
                 >
                   {snap.muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+                </button>
+
+                <button
+                  onClick={() => handleToggleMenu(true)}
+                  title="Oyun & Sistem Menüsü (ESC)"
+                  aria-label="Oyun & Sistem Menüsü (ESC)"
+                  className="flex h-9 items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-[#ea580c]/60 bg-[#1e0a05]/90 px-2.5 text-xs font-semibold text-[#fed7aa] shadow-md transition-colors hover:border-[#fb923c] hover:bg-[#2c1007] sm:px-3"
+                >
+                  <Menu className="h-4 w-4 text-[#fb923c]" />
+                  <span>Menü</span>
                 </button>
               </div>
             </div>
@@ -416,7 +414,19 @@ export default function App() {
 
       {/* Dynamic Animated Start Screen Overlay */}
       {snap && !snap.started && (
-        <div className="fixed inset-0 z-40 flex overflow-y-auto bg-[#030607]/95 p-4 sm:p-6">
+        <div className="fixed inset-0 z-40 overflow-y-auto bg-[#030607]/95 px-4 pt-4 pb-40 sm:px-6 sm:pt-6 sm:pb-44">
+          {/* Top-Right Start Screen Menu Button */}
+          <div className="fixed right-3 top-[calc(10px+env(safe-area-inset-top,0px))] z-50 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleToggleMenu(true)}
+              className="flex h-9 items-center gap-1.5 rounded-xl border border-[#ea580c]/60 bg-[#160a06]/90 px-3 text-xs font-bold text-[#fed7aa] shadow-[0_0_15px_rgba(234,88,12,0.35)] backdrop-blur-md transition-all hover:border-[#fb923c] hover:bg-[#280e06] active:scale-95"
+            >
+              <Menu className="h-4 w-4 text-[#fb923c]" />
+              <span>Menü</span>
+            </button>
+          </div>
+
           {/* Ambient Glowing Fire Backdrop */}
           <div
             className="pointer-events-none fixed inset-0 opacity-80"
@@ -436,7 +446,7 @@ export default function App() {
             <div className="animate-ember-3 absolute bottom-1/6 right-2/5 h-2 w-2 rounded-full bg-[#fb923c] blur-[1px]" />
           </div>
 
-          <div className="relative m-auto flex w-full max-w-3xl flex-col items-center py-6 text-center">
+          <div className="relative mx-auto my-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center py-6 text-center">
             {/* Top Brand Banner */}
             <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#ea580c]/40 bg-[#1e0a05]/90 px-4 py-1.5 shadow-[0_0_20px_rgba(234,88,12,0.35)]">
               <Flame className="h-4 w-4 animate-pulse text-[#f97316]" />
@@ -564,7 +574,7 @@ export default function App() {
                     <span className="font-mono-num text-[#9cb4b1]">Süre: {formatTime(snap.saveSummary.elapsedSeconds)}</span>
                     {snap.saveSummary.worldsMerged && (
                       <span className="rounded bg-[#7c2d12] px-1.5 py-0.5 text-[10px] font-bold text-[#fed7aa]">
-                        BİRLEŞİK EVREN
+                        2. BÖLÜM · DIŞ DÜNYA
                       </span>
                     )}
                   </div>
@@ -610,11 +620,19 @@ export default function App() {
             <button
               type="button"
               onClick={() => setShowIntroTrailer(true)}
-              className="mt-3.5 mb-12 inline-flex items-center gap-1.5 rounded-lg border border-[#334155]/80 bg-[#0a1214]/80 px-3.5 py-1.5 text-xs font-medium text-[#cbd5e1] transition-colors hover:border-[#f97316]/70 hover:text-white"
+              className="mt-3.5 inline-flex items-center gap-1.5 rounded-lg border border-[#334155]/80 bg-[#0a1214]/80 px-3.5 py-1.5 text-xs font-medium text-[#cbd5e1] transition-colors hover:border-[#f97316]/70 hover:text-white"
             >
               <Play className="h-3.5 w-3.5 text-[#fb923c]" />
               <span>Fragmanı Tekrar İzle</span>
             </button>
+
+            {/* Version Display in start screen flow (always visible above banner) */}
+            <div className="mt-3 text-center font-mono-num text-xs font-medium text-white/45">
+              v1.0.{import.meta.env.VITE_APP_VERSION || 'dev'}
+            </div>
+
+            {/* Generous bottom clearance spacer so all buttons scroll comfortably above the bottom AdMob banner */}
+            <div className="h-32 w-full shrink-0 pointer-events-none" aria-hidden="true" />
           </div>
         </div>
       )}
@@ -637,7 +655,6 @@ export default function App() {
           keys={snap.keys}
           onSelectFloor={(f) => engineRef.current?.selectElevatorFloor(f)}
           onSelectBasement={() => engineRef.current?.selectBasementElevator()}
-          onSelectKullerden={handleEnterKullerden}
           onClose={() => engineRef.current?.closeElevator()}
         />
       )}
@@ -703,17 +720,22 @@ export default function App() {
         <ComaCutsceneOverlay phase={snap.cutscenePhase} yearsElapsed={snap.cutsceneYears} />
       )}
 
-      {snap?.inKullerden && !snap.over && (
+      {snap?.started && snap?.inKullerden && !snap.over && (
         <KullerdenOverlay
-          onReturnToHospital={() => handleReturnFromKullerden('hospital')}
-          onReturnToBasement={() => handleReturnFromKullerden('basement')}
+          onExitToMainMenu={() => {
+            engineRef.current?.exitToMainMenu();
+            handleToggleMenu(false);
+          }}
+          onOpenGameMenu={(tab) => {
+            handleToggleMenu(true, tab);
+          }}
         />
       )}
 
       {/* Ending Overlay */}
       {snap?.over && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#030506]/95 p-4 text-center sm:p-6">
-          <div className="flex max-w-lg flex-col items-center rounded-xl border border-[#2a3f3d] bg-[#0a1112] p-6 sm:p-8">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#030506]/95 px-4 pt-4 pb-32 text-center sm:px-6 sm:pt-6 sm:pb-36">
+          <div className="my-auto flex max-w-lg flex-col items-center rounded-xl border border-[#2a3f3d] bg-[#0a1112] p-6 sm:p-8">
             <h1 className="font-display text-3xl font-bold tracking-wider text-[#7fe0d0] sm:text-4xl">
               {snap.endingTitle}
             </h1>
@@ -740,10 +762,31 @@ export default function App() {
           </div>
         </div>
       )}
-      {/* Version Display in bottom-right corner */}
-      <div className="fixed bottom-2 right-3 z-50 pointer-events-none font-mono-num text-[11px] text-white/30">
-        v1.0.{import.meta.env.VITE_APP_VERSION || 'dev'}
-      </div>
+      {/* Collapsible Game & System Menu Modal */}
+      <GameMenuModal
+        isOpen={Boolean(menuOpen || snap?.menuOpen)}
+        initialTab={menuInitialTab}
+        isPlaying={Boolean(snap?.started && !snap.over)}
+        muted={Boolean(snap?.muted)}
+        saveFlash={saveFlash}
+        lastSavedAt={snap?.lastSavedAt}
+        onClose={() => handleToggleMenu(false)}
+        onResume={() => handleToggleMenu(false)}
+        onSave={handleManualSave}
+        onToggleMute={() => engineRef.current?.toggleMute()}
+        onReturnToMainMenu={() => {
+          engineRef.current?.exitToMainMenu();
+          handleToggleMenu(false);
+        }}
+        onRestart={handleRestartAfterEnding}
+      />
+
+      {/* Version Display in bottom-right corner during active gameplay */}
+      {snap?.started && !snap.over && (
+        <div className="fixed bottom-2 right-3 z-30 pointer-events-none font-mono-num text-[11px] text-white/30">
+          v1.0.{import.meta.env.VITE_APP_VERSION || 'dev'}
+        </div>
+      )}
     </div>
   );
 }

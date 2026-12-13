@@ -5,8 +5,8 @@ import { FamilyCassettesModal, LORE_RECORDS, type LoreRecord } from './FamilyCas
 import { HorrorAudioEngine } from '../game/audio';
 
 interface KullerdenOverlayProps {
-  onReturnToHospital: () => void;
-  onReturnToBasement: () => void;
+  onExitToMainMenu?: () => void;
+  onOpenGameMenu?: (tab?: 'main' | 'rate' | 'feedback' | 'contact') => void;
 }
 
 const readInitialFoundIds = (): string[] => {
@@ -30,7 +30,10 @@ const readInitialMuted = (): boolean => {
   }
 };
 
-export const KullerdenOverlay: React.FC<KullerdenOverlayProps> = () => {
+export const KullerdenOverlay: React.FC<KullerdenOverlayProps> = ({
+  onExitToMainMenu,
+  onOpenGameMenu,
+}) => {
   const [cassettesOpen, setCassettesOpen] = useState(false);
   const [foundIds, setFoundIds] = useState<string[]>(readInitialFoundIds);
   const [muted, setMuted] = useState<boolean>(readInitialMuted);
@@ -64,6 +67,20 @@ export const KullerdenOverlay: React.FC<KullerdenOverlayProps> = () => {
         if (d.unlockedRecord) {
           setNewBadge(true);
         }
+      } else if (d.type === 'k3d-exit-to-menu') {
+        onExitToMainMenu?.();
+      } else if (d.type === 'k3d-open-game-menu') {
+        const tab = d.tab === 'rate' || d.tab === 'feedback' || d.tab === 'contact' ? d.tab : 'main';
+        onOpenGameMenu?.(tab);
+      } else if (d.type === 'k3d-quit-app') {
+        const cap = (window as unknown as { Capacitor?: { Plugins?: { App?: { exitApp: () => void } } } }).Capacitor;
+        if (cap?.Plugins?.App?.exitApp) {
+          cap.Plugins.App.exitApp();
+        } else if (onExitToMainMenu) {
+          onExitToMainMenu();
+        } else {
+          window.close();
+        }
       } else if (d.type === 'k3d-ad-request' && typeof d.reqId === 'string') {
         const reqId = d.reqId;
         const adKind = d.adKind === 'rewarded' ? 'rewarded' : 'interstitial';
@@ -85,7 +102,7 @@ export const KullerdenOverlay: React.FC<KullerdenOverlayProps> = () => {
     };
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, []);
+  }, [onExitToMainMenu, onOpenGameMenu]);
 
   const handleToggleMute = () => {
     const nextMuted = !muted;

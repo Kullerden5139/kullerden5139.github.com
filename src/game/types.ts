@@ -198,6 +198,7 @@ export interface GameSnapshot {
   elevatorDoorsOpen: boolean;
   inElevatorCabin: boolean;
   journalOpen: boolean;
+  menuOpen: boolean;
   activePuzzle: ActivePuzzle | null;
   touchDevice: boolean;
   wideCamera: boolean;

@@ -14,7 +14,6 @@ interface ElevatorModalProps {
   keys: KeyDef[];
   onSelectFloor: (floor: FloorId) => void;
   onSelectBasement: () => void;
-  onSelectKullerden: () => void;
   onClose: () => void;
 }
 
@@ -29,7 +28,6 @@ export const ElevatorModal: React.FC<ElevatorModalProps> = ({
   keys,
   onSelectFloor,
   onSelectBasement,
-  onSelectKullerden,
   onClose,
 }) => {
   const floors: FloorId[] = [11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
@@ -64,28 +62,6 @@ export const ElevatorModal: React.FC<ElevatorModalProps> = ({
         </div>
 
         {/* Special Dimension / Basement Buttons */}
-        {worldsMerged && (
-          <button
-            onClick={onSelectKullerden}
-            className="mb-2.5 flex w-full items-center justify-between rounded-xl border border-[#f0a830]/75 bg-[#241908] px-3.5 py-2.5 text-left transition-all hover:border-[#ffd9a0] hover:bg-[#33230b] active:scale-[0.99]"
-          >
-            <div className="flex min-w-0 items-center gap-3 pr-2">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[#f0a830] bg-[#160d02] font-mono-num text-base font-black text-[#ffe4ad] shadow-[0_0_12px_rgba(240,168,48,0.4)]">
-                K
-              </span>
-              <div className="min-w-0">
-                <div className="text-sm font-semibold text-[#ffe4ad]">
-                  Küllerden 3D · Dış Dünya
-                </div>
-                <div className="truncate text-[11px] text-[#d6b376]">
-                  3 milyar yıl sonraki dış dünyaya geç
-                </div>
-              </div>
-            </div>
-            <span className="shrink-0 font-mono-num text-xs font-bold text-[#f0a830]">Aç →</span>
-          </button>
-        )}
-
         {(worldsMerged || basementVisited) && (
           <button
             onClick={() => !inBasement && onSelectBasement()}

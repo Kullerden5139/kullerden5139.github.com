@@ -543,6 +543,7 @@ export class HospitalEngine {
 
   private elevatorOpen = false;
   private journalOpen = false;
+  private menuOpen = false;
   private activePuzzle: ActivePuzzle | null = null;
   private dialogue: DialogueMsg | null = null;
   private dialogueTimer: number | null = null;
@@ -5131,15 +5132,12 @@ export class HospitalEngine {
       radius: 2.6,
       getLabel: () =>
         this.worldsMerged
-          ? 'E: Küllerden 3D (Dış Dünya) / Asansör'
+          ? 'E: Dış Dünyaya Geç (Sonraki Bölüm)'
           : 'E: Bodrum Çıkış Geçidini Aç (6 Haneli Şifre)',
       isAvailable: () => true,
       onInteract: () => {
         if (this.worldsMerged) {
-          this.audio.playPuzzleClick(620);
-          this.elevatorOpen = true;
-          this.exitLock();
-          this.emitSnapshot();
+          this.enterKullerden();
           return;
         }
         const missingSeals: string[] = [];
@@ -6321,8 +6319,8 @@ export class HospitalEngine {
         this.saveSummary = null;
         return;
       }
-      const loc = parsed.inKullerden
-        ? 'Küllerden 3D · Dış Dünya'
+      const loc = (parsed.inKullerden || parsed.worldsMerged)
+        ? 'Küllerden · Dış Dünya'
         : parsed.inBasement
         ? 'Bodrum · +3 Milyar Yıl'
         : parsed.inInner5139
@@ -6410,10 +6408,10 @@ export class HospitalEngine {
       if (!d || d.version !== 1) return false;
 
       this.currentFloor = d.currentFloor ?? 1;
-      this.inInner5139 = Boolean(d.inInner5139);
-      this.inBasement = Boolean(d.inBasement);
-      this.inKullerden = Boolean(d.inKullerden);
       this.worldsMerged = Boolean(d.worldsMerged);
+      this.inKullerden = Boolean(d.inKullerden) || this.worldsMerged;
+      this.inInner5139 = this.inKullerden ? false : Boolean(d.inInner5139);
+      this.inBasement = this.inKullerden ? false : Boolean(d.inBasement);
       this.basementVisited = Boolean(d.basementVisited);
       this.outsideHospital = Boolean(d.outsideHospital);
       this.hasEnteredHospital = Boolean(d.hasEnteredHospital);
@@ -6508,7 +6506,7 @@ export class HospitalEngine {
       Object.entries(this.floorGroups).forEach(([k, grp]) => {
         grp.visible = Number(k) === activeKey;
       });
-      const stalkerActive = !this.inBasement && !this.inInner5139 && this.currentFloor >= 2 && this.currentFloor <= 9;
+      const stalkerActive = !this.inKullerden && !this.inBasement && !this.inInner5139 && this.currentFloor >= 2 && this.currentFloor <= 9;
       this.stalker.group.visible = stalkerActive;
       if (stalkerActive) {
         this.stalker.floor = this.currentFloor;
@@ -6607,6 +6605,7 @@ export class HospitalEngine {
 
   private isOverlayOpen(): boolean {
     return (
+      this.menuOpen ||
       this.elevatorOpen ||
       this.journalOpen ||
       this.activePuzzle !== null ||
@@ -6616,6 +6615,34 @@ export class HospitalEngine {
       this.inKullerden ||
       this.over
     );
+  }
+
+  toggleMenu(open?: boolean): void {
+    const next = open !== undefined ? open : !this.menuOpen;
+    this.menuOpen = next;
+    if (next) {
+      this.exitLock();
+    } else {
+      this.requestPointerLock();
+    }
+    this.emitSnapshot();
+  }
+
+  exitToMainMenu(): void {
+    if (this.started && !this.over) {
+      this.saveGame(true);
+    }
+    this.started = false;
+    this.inKullerden = false;
+    this.menuOpen = false;
+    this.exitLock();
+    this.journalOpen = false;
+    this.elevatorOpen = false;
+    this.activePuzzle = null;
+    this.activePaper = null;
+    this.confrontationOpen = false;
+    this.refreshSaveSummary();
+    this.emitSnapshot();
   }
 
   openPaper(paperId: string): void {
@@ -7124,35 +7151,6 @@ export class HospitalEngine {
     this.emitSnapshot();
   }
 
-  returnFromKullerden(target: 'hospital' | 'basement'): void {
-    if (!this.inKullerden) return;
-    this.inKullerden = false;
-    this.audio.setExternalSuspend(false);
-    this.blackoutOpacity = 1;
-    this.emitSnapshot();
-
-    setTimeout(() => {
-      if (this.disposed) return;
-      if (target === 'basement') {
-        this.enterBasement(false);
-      } else {
-        this.setFloor(11);
-        this.elevatorDoorsTargetOpen = true;
-        this.elevatorOpenAmount = 1;
-        this.syncElevatorRigImmediate(11, 1);
-        this.say(
-          'Şifa Hastanesi · Kat 11',
-          'Küllerden dış dünyasından hastaneye döndün! Asansör hemen arkanda (Doğu ucu); kapısı açık, girip istediğin alt kata inebilirsin.'
-        );
-      }
-      this.audio.playElevatorDing();
-      this.blackoutOpacity = 0;
-      this.saveGame(true);
-      this.requestPointerLock();
-      this.emitSnapshot();
-    }, 450);
-  }
-
   private triggerWorldMerge(): void {
     this.worldsMerged = true;
     this.puzzlesSolved.add('basement_exit_code');
@@ -7369,9 +7367,9 @@ export class HospitalEngine {
       if (!this.puzzlesSolved.has('base_p15')) return `Bodrum ${tag}: Bölme J Büyük Sürgü Kilidini (15/15) çöz`;
       if (!this.worldsMerged) {
         const baseCode = this.basementClues.map((c) => c.codePart).join('');
-        return `15/15 Tamam! Doğu ucundaki Çıkış Geçidine ${baseCode} gir ve Küllerden 3D’ye çık!`;
+        return `15/15 Tamam! Doğu ucundaki Çıkış Geçidine ${baseCode} gir ve dış dünyaya çık!`;
       }
-      return 'Doğu geçidinden Küllerden 3D dış dünyasına çık ya da asansörle Kat 11’e dön!';
+      return 'Doğu geçidinden dış dünyaya geç!';
     }
     if (this.inInner5139) {
       if (!this.confrontationTriggered) return 'Oda 5139’daki Gizemli Adamın yanına yaklaş';
@@ -7535,10 +7533,12 @@ export class HospitalEngine {
     }
 
     if (e.code === 'Escape') {
-      if (this.activePaper) this.closePaper();
+      if (this.menuOpen) this.toggleMenu(false);
+      else if (this.activePaper) this.closePaper();
       else if (this.elevatorOpen) this.closeElevator();
       else if (this.journalOpen) this.toggleJournal();
       else if (this.activePuzzle) this.closePuzzle();
+      else this.toggleMenu(true);
       return;
     }
 
@@ -8558,6 +8558,7 @@ export class HospitalEngine {
       elevatorDoorsOpen: this.elevatorDoorsTargetOpen,
       inElevatorCabin: !this.inBasement && !this.inInner5139 && this.player.x >= 23.95,
       journalOpen: this.journalOpen,
+      menuOpen: this.menuOpen,
       activePuzzle: this.activePuzzle,
       touchDevice: this.touchDevice,
       wideCamera: this.wideCamera,
