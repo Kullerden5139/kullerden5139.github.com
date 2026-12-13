@@ -2244,43 +2244,54 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
             if (nextCount === 1) {
               if (puzzle.expectedCode) {
                 setDigits(puzzle.expectedCode[0]);
-                setHintText(`1. hane açıldı: "${puzzle.expectedCode[0]}"`);
+                setHintText(`İpucu 1: Şifrenin ilk hanesi "${puzzle.expectedCode[0]}" olarak belirlendi.`);
               } else if (puzzle.kind === 'psych_dial') {
-                setHintText(`1. çark simgesi: "${SYMBOLS[psychTarget[0]]}"`);
+                setHintText(`İpucu 1: İlk çark simgesi "${SYMBOLS[psychTarget[0]]}".`);
               } else if (puzzle.kind === 'ring_align') {
-                setHintText('İpucu (1/3): Tüm halkaları üstteki altın 0° çentiğine hizalaman gerekir.');
+                setHintText('İpucu 1: Tüm halkaları üstteki altın 0° çentiğine hizala.');
               } else if (puzzle.kind === 'laser_mirrors') {
-                setHintText('İpucu (1/3): Önce ilk ◈ sensör hizasına "/" veya "\\" prizması yerleştir.');
+                setHintText('İpucu 1: İlk ◈ sensör hizasına prizma yerleştir.');
               } else if (puzzle.kind === 'toggle_matrix') {
-                setHintText('İpucu (1/3): Sol üstten sağ alta satır satır ilerleyerek karanlık hücreleri söndür.');
+                setHintText('İpucu 1: Sol üstten sağ alta satır satır ilerleyerek hücreleri aktif et.');
               } else if (puzzle.kind === 'lab_synthesis') {
-                setHintText(`İpucu (1/3): Valf #1'i ${LAB_SYNTHESIS_TARGETS[0]} seviyesine sabitleyerek başla.`);
+                setHintText(`İpucu 1: Valf #1'i ${LAB_SYNTHESIS_TARGETS[0]} seviyesine sabitle.`);
               } else {
-                setHintText('İpucu (1/3): İstersen "Rehber Yardımı" ile adım adım sıradaki hamleyi görebilirsin.');
+                setHintText('İpucu 1: Boru ağını ve kilit bağlantılarını kontrol et.');
               }
-              setStatusMsg('1/3 video izlendi (25+ sn): Tek bir ipucu / ilk şifre rakamı verildi.');
+              setStatusMsg('İpucu 1 açıldı.');
               onSound('digit', 520);
             } else if (nextCount === 2) {
               if (puzzle.expectedCode) {
                 const half = puzzle.expectedCode.slice(0, Math.ceil(puzzle.expectedCode.length / 2));
                 setDigits(half);
-                setHintText(`İlk ${half.length} hane açıldı: "${half}"`);
+                setHintText(`İpucu 2: Şifrenin ilk yarısı "${half}" olarak girildi.`);
               } else if (puzzle.kind === 'psych_dial') {
                 setDialValues((prev) => [psychTarget[0], psychTarget[1], prev[2], prev[3]]);
-                setHintText(`İlk 2 çark hizalandı! 3. çark: "${SYMBOLS[psychTarget[2]]}"`);
+                setHintText(`İpucu 2: İlk 2 çark hizalandı! 3. çark: "${SYMBOLS[psychTarget[2]]}"`);
               } else if (puzzle.kind === 'ring_align') {
                 setRings((prev) => prev.map((v, i) => (i < Math.ceil(prev.length / 2) ? 0 : v)));
+                setHintText('İpucu 2: Halkaların yarısı sıfırlandı.');
               } else if (puzzle.kind === 'toggle_matrix') {
                 setMatrixGrid((prev) =>
                   prev.map((row, r) => (r < Math.floor(prev.length / 2) ? row.map(() => true) : [...row]))
                 );
+                setHintText('İpucu 2: Matrisin üst kısımları yeşile döndü.');
               } else if (puzzle.kind === 'lab_synthesis') {
                 setLabLevels((prev) => [LAB_SYNTHESIS_TARGETS[0], LAB_SYNTHESIS_TARGETS[1], prev[2], prev[3]]);
+                setHintText('İpucu 2: İlk iki tüp kalibre edildi.');
+              } else {
+                setHintText('İpucu 2: Çark ve kilit mekanizmasını ilerlet.');
               }
-              setStatusMsg('2/3 video izlendi (25+ sn): Şifrenin veya bulmacanın bir bölümü açıldı.');
+              setStatusMsg('İpucu 2 açıldı.');
               onSound('gear', 600);
             } else {
-              triggerSuccess('3 video izlendi (25+ sn) · Tam ödül verildi ve kilit açıldı!');
+              if (puzzle.expectedCode) {
+                setDigits(puzzle.expectedCode);
+                setHintText(`Tam Çözüm: Şifre (${puzzle.expectedCode}) otomatik girildi.`);
+              } else {
+                setHintText('Tam Çözüm: Kilit mekanizması çözüldü.');
+              }
+              triggerSuccess('Tam çözüm uygulandı!');
             }
           }}
         />
