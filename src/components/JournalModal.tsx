@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Clock, FileText, Save, Tv, Zap } from 'lucide-react';
+import { Clock, FileText, Save, Tv, Zap, Wrench, Heart, Droplets } from 'lucide-react';
+import { AdPlayerModal } from './AdPlayerModal';
 import { PDA_CLUES, formatHourRange } from '../game/floors';
 import type {
   BasementClue,
@@ -69,6 +70,9 @@ export const JournalModal: React.FC<JournalModalProps> = ({
 }) => {
   const [adBusy, setAdBusy] = useState(false);
   const [adNotice, setAdNotice] = useState<string | null>(null);
+  const [showRefillAd, setShowRefillAd] = useState(false);
+  const [showCraftingAd, setShowCraftingAd] = useState(false);
+  const [craftingAdsWatched, setCraftingAdsWatched] = useState(0);
   const avatarInfo = AVATAR_OPTIONS.find((a) => a.id === playerProfile.avatar) ?? AVATAR_OPTIONS[0];
   const outfitInfo = OUTFIT_OPTIONS.find((o) => o.id === playerProfile.outfit) ?? OUTFIT_OPTIONS[0];
   const traitInfo = TRAIT_OPTIONS.find((t) => t.id === playerProfile.trait) ?? TRAIT_OPTIONS[0];
@@ -157,6 +161,32 @@ export const JournalModal: React.FC<JournalModalProps> = ({
                 </span>
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setShowRefillAd(true)}
+              title="Can, su, enerji veya pili %50 kısmi doldurmak için 1 reklam izle (25 sn)"
+              className="flex items-center gap-1 rounded-lg border border-[#34d399]/50 bg-[#0d2820] px-2.5 py-1.5 text-xs font-semibold text-[#6ee7b7] hover:bg-[#12382b]"
+            >
+              <Heart className="h-3.5 w-3.5 text-[#f87171]" />
+              <Droplets className="h-3.5 w-3.5 text-[#38bdf8]" />
+              <span>Can/Su Doldur (1 Reklam)</span>
+            </button>
+            <button
+              type="button"
+              disabled={craftingAdsWatched >= 2}
+              onClick={() => setShowCraftingAd(true)}
+              title="Bazı eşyaları anında üretmek veya onarmak için 2 video reklam izle (her biri 25 sn)"
+              className="flex items-center gap-1 rounded-lg border border-[#38bdf8]/50 bg-[#0c222b] px-2.5 py-1.5 text-xs font-semibold text-[#bae6fd] hover:bg-[#12313d] disabled:opacity-50"
+            >
+              <Wrench className="h-3.5 w-3.5 text-[#38bdf8]" />
+              <span>
+                {craftingAdsWatched === 0
+                  ? 'Anında Üret (2 Reklam · 0/2)'
+                  : craftingAdsWatched === 1
+                  ? 'Anında Üret (2 Reklam · 1/2)'
+                  : '✓ Anında Üretim Tamam'}
+              </span>
+            </button>
           </div>
         </div>
 
@@ -440,6 +470,34 @@ export const JournalModal: React.FC<JournalModalProps> = ({
           </button>
         </div>
       </div>
+
+      {showRefillAd && (
+        <AdPlayerModal
+          reason="refill_stats"
+          onClose={() => setShowRefillAd(false)}
+          onReward={() => {
+            setShowRefillAd(false);
+            setAdNotice('1 reklam izlendi (25+ sn): Can, su, enerji ve pil durumu %50 kısmi oranda dolduruldu.');
+          }}
+        />
+      )}
+
+      {showCraftingAd && (
+        <AdPlayerModal
+          reason="crafting"
+          onClose={() => setShowCraftingAd(false)}
+          onReward={() => {
+            const nextWatched = craftingAdsWatched + 1;
+            setCraftingAdsWatched(nextWatched);
+            if (nextWatched >= 2) {
+              setShowCraftingAd(false);
+              setAdNotice('2 video reklam izlendi (25+ sn): Seçilen eşya/sığınak parçası beklemeden anında üretildi!');
+            } else {
+              setAdNotice('1. video reklam tamamlandı (25+ sn). Ödülü tamamlamak için 1 reklam daha izle.');
+            }
+          }}
+        />
+      )}
     </div>
   );
 };

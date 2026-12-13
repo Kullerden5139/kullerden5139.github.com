@@ -3,6 +3,7 @@ import { showRewarded } from '../ads/adService';
 import { PSYCH_DIAL_ANSWER, SYMBOLS } from '../game/floors';
 import type { SoundEffectKind } from '../game/audio';
 import type { ActivePuzzle } from '../game/types';
+import { AdPlayerModal } from './AdPlayerModal';
 
 interface PuzzleModalProps {
   puzzle: ActivePuzzle;
@@ -637,6 +638,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
   const [solvedAnim, setSolvedAnim] = useState(false);
   const [adBusy, setAdBusy] = useState(false);
   const [adWatchedCount, setAdWatchedCount] = useState<number>(0);
+  const [showAdPlayer, setShowAdPlayer] = useState(false);
 
   const triggerSuccess = useCallback(
     (msg = 'Mekanizma kilitlendi!') => {
@@ -2424,69 +2426,14 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
             <button
               type="button"
               disabled={adBusy || solvedAnim || adWatchedCount >= 3}
-              onClick={async () => {
+              onClick={() => {
                 if (adBusy || solvedAnim || adWatchedCount >= 3) return;
                 onSound('click', 480);
-                setAdBusy(true);
-                setStatusMsg('Ödüllü reklam yükleniyor...');
-                try {
-                  const res = await showRewarded('puzzle_skip');
-                  if (res.rewarded) {
-                    const nextCount = adWatchedCount + 1;
-                    setAdWatchedCount(nextCount);
-                    if (nextCount === 1) {
-                      if (puzzle.expectedCode) {
-                        setDigits(puzzle.expectedCode[0]);
-                        setHintText(`1. hane açıldı: "${puzzle.expectedCode[0]}"`);
-                      } else if (puzzle.kind === 'psych_dial') {
-                        setHintText(`1. çark simgesi: "${SYMBOLS[psychTarget[0]]}"`);
-                      } else if (puzzle.kind === 'ring_align') {
-                        setHintText('İpucu (1/3): Tüm halkaları üstteki altın 0° çentiğine hizalaman gerekir.');
-                      } else if (puzzle.kind === 'laser_mirrors') {
-                        setHintText('İpucu (1/3): Önce ilk ◈ sensör hizasına "/" veya "\\" prizması yerleştir.');
-                      } else if (puzzle.kind === 'toggle_matrix') {
-                        setHintText('İpucu (1/3): Sol üstten sağ alta satır satır ilerleyerek karanlık hücreleri söndür.');
-                      } else if (puzzle.kind === 'lab_synthesis') {
-                        setHintText(`İpucu (1/3): Valf #1'i ${LAB_SYNTHESIS_TARGETS[0]} seviyesine sabitleyerek başla.`);
-                      } else {
-                        setHintText('İpucu (1/3): İstersen "Rehber Yardımı" ile adım adım sıradaki hamleyi görebilirsin.');
-                      }
-                      setStatusMsg('1/3 video izlendi: Tek bir ipucu / ilk şifre rakamı verildi.');
-                      onSound('digit', 520);
-                    } else if (nextCount === 2) {
-                      if (puzzle.expectedCode) {
-                        const half = puzzle.expectedCode.slice(0, Math.ceil(puzzle.expectedCode.length / 2));
-                        setDigits(half);
-                        setHintText(`İlk ${half.length} hane açıldı: "${half}"`);
-                      } else if (puzzle.kind === 'psych_dial') {
-                        setDialValues((prev) => [psychTarget[0], psychTarget[1], prev[2], prev[3]]);
-                        setHintText(`İlk 2 çark hizalandı! 3. çark: "${SYMBOLS[psychTarget[2]]}"`);
-                      } else if (puzzle.kind === 'ring_align') {
-                        setRings((prev) => prev.map((v, i) => (i < Math.ceil(prev.length / 2) ? 0 : v)));
-                      } else if (puzzle.kind === 'toggle_matrix') {
-                        setMatrixGrid((prev) =>
-                          prev.map((row, r) => (r < Math.floor(prev.length / 2) ? row.map(() => true) : [...row]))
-                        );
-                      } else if (puzzle.kind === 'lab_synthesis') {
-                        setLabLevels((prev) => [LAB_SYNTHESIS_TARGETS[0], LAB_SYNTHESIS_TARGETS[1], prev[2], prev[3]]);
-                      }
-                      setStatusMsg('2/3 video izlendi: Şifrenin veya bulmacanın bir bölümü açıldı.');
-                      onSound('gear', 600);
-                    } else {
-                      triggerSuccess('3 video izlendi · Tam ödül verildi ve kilit açıldı!');
-                    }
-                  } else {
-                    setStatusMsg(res.message || 'Reklam tamamlanmadı.');
-                  }
-                } finally {
-                  setAdBusy(false);
-                }
+                setShowAdPlayer(true);
               }}
               className="rounded-lg border border-[#f59e0b]/60 bg-[#2b1d09] px-3.5 py-2 text-xs font-semibold text-[#fde68a] hover:bg-[#3b280d] disabled:opacity-50 sm:text-sm"
             >
-              {adBusy
-                ? 'Reklam Yükleniyor...'
-                : adWatchedCount === 0
+              {adWatchedCount === 0
                 ? '📺 Reklam İzle (1/3) · İpucu / Rakam'
                 : adWatchedCount === 1
                 ? '📺 Reklam İzle (2/3) · Bölüm / Kısım'
@@ -2504,6 +2451,59 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
           </button>
         </div>
       </div>
+
+      {showAdPlayer && (
+        <AdPlayerModal
+          reason="puzzle_skip"
+          onClose={() => setShowAdPlayer(false)}
+          onReward={() => {
+            setShowAdPlayer(false);
+            const nextCount = adWatchedCount + 1;
+            setAdWatchedCount(nextCount);
+            if (nextCount === 1) {
+              if (puzzle.expectedCode) {
+                setDigits(puzzle.expectedCode[0]);
+                setHintText(`1. hane açıldı: "${puzzle.expectedCode[0]}"`);
+              } else if (puzzle.kind === 'psych_dial') {
+                setHintText(`1. çark simgesi: "${SYMBOLS[psychTarget[0]]}"`);
+              } else if (puzzle.kind === 'ring_align') {
+                setHintText('İpucu (1/3): Tüm halkaları üstteki altın 0° çentiğine hizalaman gerekir.');
+              } else if (puzzle.kind === 'laser_mirrors') {
+                setHintText('İpucu (1/3): Önce ilk ◈ sensör hizasına "/" veya "\\" prizması yerleştir.');
+              } else if (puzzle.kind === 'toggle_matrix') {
+                setHintText('İpucu (1/3): Sol üstten sağ alta satır satır ilerleyerek karanlık hücreleri söndür.');
+              } else if (puzzle.kind === 'lab_synthesis') {
+                setHintText(`İpucu (1/3): Valf #1'i ${LAB_SYNTHESIS_TARGETS[0]} seviyesine sabitleyerek başla.`);
+              } else {
+                setHintText('İpucu (1/3): İstersen "Rehber Yardımı" ile adım adım sıradaki hamleyi görebilirsin.');
+              }
+              setStatusMsg('1/3 video izlendi (25+ sn): Tek bir ipucu / ilk şifre rakamı verildi.');
+              onSound('digit', 520);
+            } else if (nextCount === 2) {
+              if (puzzle.expectedCode) {
+                const half = puzzle.expectedCode.slice(0, Math.ceil(puzzle.expectedCode.length / 2));
+                setDigits(half);
+                setHintText(`İlk ${half.length} hane açıldı: "${half}"`);
+              } else if (puzzle.kind === 'psych_dial') {
+                setDialValues((prev) => [psychTarget[0], psychTarget[1], prev[2], prev[3]]);
+                setHintText(`İlk 2 çark hizalandı! 3. çark: "${SYMBOLS[psychTarget[2]]}"`);
+              } else if (puzzle.kind === 'ring_align') {
+                setRings((prev) => prev.map((v, i) => (i < Math.ceil(prev.length / 2) ? 0 : v)));
+              } else if (puzzle.kind === 'toggle_matrix') {
+                setMatrixGrid((prev) =>
+                  prev.map((row, r) => (r < Math.floor(prev.length / 2) ? row.map(() => true) : [...row]))
+                );
+              } else if (puzzle.kind === 'lab_synthesis') {
+                setLabLevels((prev) => [LAB_SYNTHESIS_TARGETS[0], LAB_SYNTHESIS_TARGETS[1], prev[2], prev[3]]);
+              }
+              setStatusMsg('2/3 video izlendi (25+ sn): Şifrenin veya bulmacanın bir bölümü açıldı.');
+              onSound('gear', 600);
+            } else {
+              triggerSuccess('3 video izlendi (25+ sn) · Tam ödül verildi ve kilit açıldı!');
+            }
+          }}
+        />
+      )}
     </div>
   );
 };
