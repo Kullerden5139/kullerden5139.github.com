@@ -2,10 +2,12 @@ import React, { useEffect, useState } from 'react';
 import {
   Check,
   ChevronRight,
+  Copy,
   ExternalLink,
   Flame,
   Info,
   LogOut,
+  Mail,
   MessageSquare,
   Play,
   RotateCcw,
@@ -39,6 +41,7 @@ interface GameMenuModalProps {
 const RATING_STORAGE_KEY = 'kullerden_user_rating';
 const FEEDBACK_STORAGE_KEY = 'kullerden_user_feedbacks';
 const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.kullerden.oyun';
+export const CONTACT_EMAIL = 'kullerden5139@gmail.com';
 
 export const GameMenuModal: React.FC<GameMenuModalProps> = ({
   isOpen,
@@ -71,6 +74,7 @@ export const GameMenuModal: React.FC<GameMenuModalProps> = ({
   const [feedbackText, setFeedbackText] = useState('');
   const [feedbackName, setFeedbackName] = useState('');
   const [feedbackSentToast, setFeedbackSentToast] = useState(false);
+  const [emailCopiedToast, setEmailCopiedToast] = useState(false);
 
   // Exit Confirmation Modal inside Menu
   const [showExitConfirm, setShowExitConfirm] = useState(false);
@@ -86,10 +90,13 @@ export const GameMenuModal: React.FC<GameMenuModalProps> = ({
       setShowExitConfirm(false);
       setRatingSavedToast(false);
       setFeedbackSentToast(false);
+      setEmailCopiedToast(false);
     }
   }, [isOpen]);
 
   if (!isOpen) return null;
+
+  const appVersion = import.meta.env.VITE_APP_VERSION || 'dev';
 
   const handleRate = (stars: number) => {
     setRating(stars);
@@ -106,11 +113,31 @@ export const GameMenuModal: React.FC<GameMenuModalProps> = ({
     e.preventDefault();
     if (!feedbackText.trim()) return;
 
+    const sender = feedbackName.trim() || 'Oyuncu';
+    const subject = `Küllerden 5139 - Oyuncu Geri Bildirimi (v1.0.${appVersion})`;
+    const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : 'Bilinmiyor';
+    const dateStr = new Date().toLocaleString('tr-TR');
+
+    const body = 
+`Kategori: ${feedbackCategory.toUpperCase()}
+Gönderen: ${sender}
+Oyun Sürümü: v1.0.${appVersion}
+Cihaz / Tarayıcı: ${userAgent}
+Tarih: ${dateStr}
+
+--- OYUNCU GERİ BİLDİRİMİ ---
+${feedbackText.trim()}
+`;
+
+    // Automatically open device email app with pre-filled subject and body
+    const mailtoUrl = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    window.location.href = mailtoUrl;
+
     const newFeedback = {
       id: Date.now(),
       category: feedbackCategory,
       text: feedbackText.trim(),
-      name: feedbackName.trim() || 'Gizli Araştırmacı',
+      name: sender,
       date: new Date().toISOString(),
     };
 
@@ -124,8 +151,29 @@ export const GameMenuModal: React.FC<GameMenuModalProps> = ({
     }
 
     setFeedbackSentToast(true);
-    setFeedbackText('');
-    setTimeout(() => setFeedbackSentToast(false), 4500);
+    setTimeout(() => setFeedbackSentToast(false), 5000);
+  };
+
+  const handleDirectEmail = () => {
+    const subject = `Küllerden 5139 - Oyuncu Geri Bildirimi (v1.0.${appVersion})`;
+    const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : 'Bilinmiyor';
+    const body = 
+`Oyun Sürümü: v1.0.${appVersion}
+Cihaz / Tarayıcı: ${userAgent}
+Tarih: ${new Date().toLocaleString('tr-TR')}
+
+Geri bildirim ve mesajınızı buraya yazabilirsiniz:
+`;
+    const mailtoUrl = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    window.location.href = mailtoUrl;
+  };
+
+  const handleCopyEmail = () => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(CONTACT_EMAIL);
+      setEmailCopiedToast(true);
+      setTimeout(() => setEmailCopiedToast(false), 3000);
+    }
   };
 
   const handleOpenStore = () => {
@@ -144,8 +192,6 @@ export const GameMenuModal: React.FC<GameMenuModalProps> = ({
       window.close();
     }
   };
-
-  const appVersion = import.meta.env.VITE_APP_VERSION || 'dev';
 
   const ratingDescriptions: Record<number, string> = {
     1: 'Geliştirilmesi gerekiyor',
@@ -568,19 +614,33 @@ export const GameMenuModal: React.FC<GameMenuModalProps> = ({
               {feedbackSentToast && (
                 <div className="flex items-center gap-2 rounded-lg border border-[#34d399]/70 bg-[#092a20] p-3 text-xs font-bold text-[#6ee7b7] animate-fadeIn">
                   <Check className="h-4 w-4 shrink-0" />
-                  <span>Geri bildiriminiz başarıyla iletildi! Değerlendirmeniz için teşekkür ederiz.</span>
+                  <span>E-posta uygulamanız açıldı! Mesajınız cihaz/sürüm bilgisiyle hazırlandı.</span>
                 </div>
               )}
 
-              {/* Submit Button */}
-              <div className="pt-1">
+              {/* Actions: Mailto send & direct mail button */}
+              <div className="flex flex-col gap-2 pt-1">
                 <button
                   type="submit"
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0d9488] to-[#0f766e] px-4 py-3 text-xs font-bold text-white shadow-md transition-all hover:scale-[1.01] active:scale-95 sm:text-sm"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0d9488] via-[#0f766e] to-[#047857] px-4 py-3 text-xs font-bold text-white shadow-[0_0_20px_rgba(13,148,136,0.35)] transition-all hover:scale-[1.01] active:scale-95 sm:text-sm"
                 >
                   <Send className="h-4 w-4" />
-                  <span>Geri Bildirimi Gönder</span>
+                  <span>Geri Bildirimi E-posta ile Gönder (kullerden5139@gmail.com)</span>
                 </button>
+
+                <div className="flex items-center justify-between rounded-lg border border-[#1e3438] bg-[#071518] px-3 py-2 text-xs">
+                  <div className="flex items-center gap-2 text-[#7dd3fc]">
+                    <Mail className="h-4 w-4 text-[#38bdf8]" />
+                    <span>Resmi Destek: <strong>{CONTACT_EMAIL}</strong></span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleDirectEmail}
+                    className="rounded bg-[#122b33] px-2.5 py-1 text-[11px] font-semibold text-[#67e8f9] hover:bg-[#1a3b45]"
+                  >
+                    Doğrudan E-posta Aç
+                  </button>
+                </div>
               </div>
             </form>
           )}
@@ -608,6 +668,33 @@ export const GameMenuModal: React.FC<GameMenuModalProps> = ({
                   <span className="rounded border border-[#ea580c]/40 bg-[#ea580c]/20 px-2.5 py-1 text-xs font-bold text-[#fed7aa]">
                     Küllerden Studio
                   </span>
+                </div>
+
+                {/* Official Contact Email Card */}
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#ea580c]/30 bg-[#1f1008] p-3 text-xs">
+                  <div className="flex items-center gap-2 text-[#fed7aa]">
+                    <Mail className="h-4 w-4 text-[#fb923c]" />
+                    <span>İletişim &amp; Destek: <strong className="text-[#fde68a]">{CONTACT_EMAIL}</strong></span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={handleDirectEmail}
+                      className="flex items-center gap-1 rounded bg-[#7c2d12] px-2.5 py-1 text-[11px] font-bold text-[#fed7aa] hover:bg-[#9a3412]"
+                    >
+                      <Send className="h-3 w-3" />
+                      <span>E-posta Yaz</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCopyEmail}
+                      title="E-posta Adresini Kopyala"
+                      className="flex items-center gap-1 rounded border border-[#7c2d12] bg-[#2a1309] px-2.5 py-1 text-[11px] font-semibold text-[#fdba74] hover:bg-[#3d1a0b]"
+                    >
+                      <Copy className="h-3 w-3" />
+                      <span>{emailCopiedToast ? 'Kopyalandı!' : 'Kopyala'}</span>
+                    </button>
+                  </div>
                 </div>
 
                 <p className="mt-3 text-xs leading-relaxed text-[#cbd5e1]">

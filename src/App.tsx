@@ -18,7 +18,9 @@ import {
   Volume2,
   VolumeX,
   Zap,
+  Mail,
   Menu,
+  MessageSquare,
 } from 'lucide-react';
 import kullerdenLogo from './assets/images/kullerden_phoenix_logo_1796582588622.jpg';
 import soaringPhoenix from './assets/images/kullerden_soaring_phoenix_1796583511238.jpg';
@@ -415,8 +417,16 @@ export default function App() {
       {/* Dynamic Animated Start Screen Overlay */}
       {snap && !snap.started && (
         <div className="fixed inset-0 z-40 overflow-y-auto bg-[#030607]/95 px-4 pt-4 pb-40 sm:px-6 sm:pt-6 sm:pb-44">
-          {/* Top-Right Start Screen Menu Button */}
+          {/* Top-Right Start Screen Action Buttons */}
           <div className="fixed right-3 top-[calc(10px+env(safe-area-inset-top,0px))] z-50 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleToggleMenu(true, 'feedback')}
+              className="flex h-9 items-center gap-1.5 rounded-xl border border-[#0d9488]/60 bg-[#07191a]/90 px-3 text-xs font-bold text-[#5eead4] shadow-[0_0_15px_rgba(13,148,136,0.35)] backdrop-blur-md transition-all hover:border-[#2dd4bf] hover:bg-[#0c2628] active:scale-95"
+            >
+              <MessageSquare className="h-4 w-4 text-[#2dd4bf]" />
+              <span>Geri Bildirim</span>
+            </button>
             <button
               type="button"
               onClick={() => handleToggleMenu(true)}
