@@ -1,5 +1,6 @@
 import React from 'react';
 import { FileText, KeyRound } from 'lucide-react';
+import { tx, useAppLang } from '../game/i18n';
 import type { Paper5139Def } from '../game/types';
 
 interface PaperModalProps {
@@ -15,6 +16,8 @@ export const PaperModal: React.FC<PaperModalProps> = ({
   totalCount,
   onClose,
 }) => {
+  const [lang] = useAppLang();
+
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#030506]/88 p-3 sm:p-4">
       <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-[#8b7355]/50 bg-[#1a1611] p-5 shadow-2xl sm:p-6">
@@ -25,13 +28,17 @@ export const PaperModal: React.FC<PaperModalProps> = ({
             </div>
             <div>
               <div className="font-mono-num text-[11px] uppercase tracking-wider text-[#d4a373]">
-                Şifa Hastanesi · Gizli Belge ({collectedCount}/{totalCount})
+                {tx(
+                  `Şifa Hastanesi · Gizli Belge (${collectedCount}/${totalCount})`,
+                  `Sifa Hospital · Classified File (${collectedCount}/${totalCount})`,
+                  lang
+                )}
               </div>
               <h2 className="font-display mt-0.5 text-xl font-semibold text-[#fef3c7] sm:text-2xl">
                 {paper.title}
               </h2>
               <div className="mt-0.5 text-xs text-[#cbb89d]">
-                Yazan: <strong className="text-[#fde68a]">{paper.author}</strong> · {paper.dateLabel}
+                {tx('Yazan:', 'Author:', lang)} <strong className="text-[#fde68a]">{paper.author}</strong> · {paper.dateLabel}
               </div>
             </div>
           </div>
@@ -44,7 +51,13 @@ export const PaperModal: React.FC<PaperModalProps> = ({
             <div className="mt-4 flex items-center justify-between rounded-md border border-[#991b1b]/35 bg-[#fee2e2] px-3.5 py-2.5 text-[#7f1d1d]">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide sm:text-sm">
                 <KeyRound className="h-4 w-4 shrink-0" />
-                <span>Oda 5139 Şifre Kâğıdı · {paper.cipherIndex + 1}. Hane</span>
+                <span>
+                  {tx(
+                    `Oda 5139 Şifre Kâğıdı · ${paper.cipherIndex + 1}. Hane`,
+                    `Room 5139 Code Paper · Digit #${paper.cipherIndex + 1}`,
+                    lang
+                  )}
+                </span>
               </div>
               <span className="font-mono-num text-2xl font-extrabold">{paper.cipherDigit}</span>
             </div>
@@ -53,13 +66,17 @@ export const PaperModal: React.FC<PaperModalProps> = ({
 
         <div className="mt-4 flex items-center justify-between border-t border-[#3d3325] pt-3">
           <span className="text-xs text-[#a8957c]">
-            Bu kâğıt Çanta’daki "5139 Kâğıtları" bölümüne kaydedildi.
+            {tx(
+              'Bu kâğıt Çanta’daki "5139 Kâğıtları" bölümüne kaydedildi.',
+              'This paper has been saved under "5139 Papers" in your Bag.',
+              lang
+            )}
           </span>
           <button
             onClick={onClose}
             className="rounded-lg border border-[#d4a373]/50 bg-[#2b2217] px-5 py-2 text-sm font-semibold text-[#fef3c7] hover:bg-[#3b2e1e]"
           >
-            Kapat
+            {tx('Kapat', 'Close', lang)}
           </button>
         </div>
       </div>

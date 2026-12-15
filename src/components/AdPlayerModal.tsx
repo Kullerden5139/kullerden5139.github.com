@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Play, Sparkles, Tv, Zap } from 'lucide-react';
+import { Play, Sparkles, Tv } from 'lucide-react';
 import { showRewarded } from '../ads/adService';
+import { tx, useAppLang } from '../game/i18n';
 
 interface AdPlayerModalProps {
   reason: string;
@@ -13,6 +14,7 @@ export const AdPlayerModal: React.FC<AdPlayerModalProps> = ({
   onReward,
   onClose,
 }) => {
+  const [lang] = useAppLang();
   const [timeLeft, setTimeLeft] = useState(25);
   const [canClaim, setCanClaim] = useState(false);
   const [nativeAttempted, setNativeAttempted] = useState(false);
@@ -56,37 +58,51 @@ export const AdPlayerModal: React.FC<AdPlayerModalProps> = ({
             </div>
             <div>
               <div className="text-xs font-bold tracking-wider text-[#fde68a] uppercase">
-                Sponsorlu Ödüllü Video Reklam
+                {tx('Sponsorlu Ödüllü Video Reklam', 'Sponsored Rewarded Video Ad', lang)}
               </div>
-              <div className="text-[10px] text-[#94a3b8]">Küllerden 5139 · Google AdMob</div>
+              <div className="text-[10px] text-[#94a3b8]">
+                {tx('Küllerden 5139 · Google AdMob', 'From the Ashes 5139 · Google AdMob', lang)}
+              </div>
             </div>
           </div>
           <span className="font-mono-num rounded-full bg-[#1b262c] px-2.5 py-0.5 text-xs font-bold text-[#38bdf8]">
-            {timeLeft > 0 ? `Kalan: ${timeLeft}s` : 'Tamamlandı'}
+            {timeLeft > 0 ? tx(`Kalan: ${timeLeft}s`, `Left: ${timeLeft}s`, lang) : tx('Tamamlandı', 'Completed', lang)}
           </span>
         </div>
 
         {/* Simulated Video Ad Player Area */}
         <div className="relative my-4 flex h-48 w-full flex-col items-center justify-center overflow-hidden rounded-xl border border-[#23353b] bg-[#040709] p-4 text-center">
           <div className="absolute inset-0 bg-gradient-to-t from-[#160d04] via-[#091217] to-[#040709]" />
-          
+
           <div className="relative z-10 flex flex-col items-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#f59e0b]/60 bg-[#291b07] text-[#fbbf24] shadow-[0_0_20px_rgba(245,158,11,0.5)] animate-bounce">
               <Play className="h-6 w-6 fill-current" />
             </div>
             <div className="mt-3 font-display text-sm font-bold tracking-wide text-[#fed7aa] sm:text-base">
               {reason === 'puzzle_skip'
-                ? 'Bulmaca İpucu & Çözüm Videosu'
+                ? tx('Bulmaca İpucu & Çözüm Videosu', 'Puzzle Hint & Solution Video', lang)
                 : reason === 'crafting'
-                ? 'Anında Üretim & Ekipman Videosu'
-                : 'Sığınak Can / Su / Pil Yenileme Videosu'}
+                ? tx('Anında Üretim & Ekipman Videosu', 'Instant Craft & Gear Video', lang)
+                : tx('Sığınak Can / Su / Pil Yenileme Videosu', 'Bunker Health / Water / Battery Refill Video', lang)}
             </div>
             <p className="mt-1 max-w-[280px] text-[11px] leading-relaxed text-[#94a3b8]">
               {reason === 'puzzle_skip'
-                ? 'Bu videoyu en az 25 saniye izleyerek sıradaki ipucunu veya çözüm adımını anında açabilirsin.'
+                ? tx(
+                    'Bu videoyu en az 25 saniye izleyerek sıradaki ipucunu veya çözüm adımını anında açabilirsin.',
+                    'Watch this video for at least 25 seconds to instantly unlock the next hint or solution step.',
+                    lang
+                  )
                 : reason === 'crafting'
-                ? '2 video izleyerek eşyayı beklemeden anında üretebilirsin.'
-                : '1 video izleyerek can, su veya pil durumunu kısmi olarak doldurabilirsin.'}
+                ? tx(
+                    '2 video izleyerek eşyayı beklemeden anında üretebilirsin.',
+                    'Watch 2 videos to craft the item instantly without waiting.',
+                    lang
+                  )
+                : tx(
+                    '1 video izleyerek can, su veya pil durumunu kısmi olarak doldurabilirsin.',
+                    'Watch 1 video to partially refill your health, water, or battery.',
+                    lang
+                  )}
             </p>
           </div>
 
@@ -116,16 +132,18 @@ export const AdPlayerModal: React.FC<AdPlayerModalProps> = ({
           >
             <Sparkles className="h-4 w-4" />
             <span>
-              {canClaim ? '✓ Ödülü Al ve Devam Et' : `Reklam İzleniyor... (${timeLeft}s)`}
+              {canClaim
+                ? tx('✓ Ödülü Al ve Devam Et', '✓ Claim Reward & Continue', lang)
+                : tx(`Reklam İzleniyor... (${timeLeft}s)`, `Watching Ad... (${timeLeft}s)`, lang)}
             </span>
           </button>
-          
+
           <button
             type="button"
             onClick={onClose}
             className="text-center text-[11px] text-[#64748b] hover:text-[#94a3b8]"
           >
-            Reklamı Kapat (Ödülsüz)
+            {tx('Reklamı Kapat (Ödülsüz)', 'Close Ad (No Reward)', lang)}
           </button>
         </div>
       </div>

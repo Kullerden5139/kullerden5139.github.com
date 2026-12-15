@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { showRewarded } from '../ads/adService';
 import { HorrorAudioEngine, type SoundEffectKind } from './audio';
+import { translateHospitalSnapshot } from './hospitalEn';
 import {
   DAY_PA_ANNOUNCEMENTS,
   FLOOR_META,
@@ -42,12 +44,17 @@ import type {
 
 const SAVE_STORAGE_KEY = 'sifa_5139_save_v1';
 const PROFILE_STORAGE_KEY = 'sifa_5139_profile_v1';
+const ELEVATOR_AD_WATCHED_STORAGE_KEY = 'kullerden_elevator_ad_watched_v1';
+const OUTER_TRAILER_SEEN_KEY = 'k3d_outer_trailer_seen';
 
 const DEFAULT_PLAYER_PROFILE: PlayerProfile = {
   name: 'Denek 5139',
+  gender: 'male',
   avatar: 'arastirmaci',
   outfit: 'cerrahi_turkuaz',
   skinTone: '#d9b094',
+  hairColor: '#2a2018',
+  hairStyle: 'kisa',
   trait: 'enerjik',
   badgeNo: '5139-01',
 };
@@ -100,6 +107,7 @@ interface SavedGameData {
   hasEcho5132?: boolean;
   basementCluesData?: Array<{ id: string; codePart: string; found: boolean }>;
   playerProfile?: PlayerProfile;
+  elevatorAdWatchedFloors?: FloorId[];
 }
 
 interface Collider {
@@ -363,6 +371,7 @@ export class HospitalEngine {
   private inBasement = false;
   private inKullerden = false;
   private worldsMerged = false;
+  private outerTrailerPending = false;
   private basementVisited = false;
   private confrontationTriggered = false;
   private confrontationOpen = false;
@@ -533,6 +542,8 @@ export class HospitalEngine {
     found: false,
   }));
   private unlockedFloors = new Set<FloorId>([1]);
+  private elevatorAdWatchedFloors = new Set<FloorId>(this.loadStoredElevatorAdFloors());
+  private elevatorAdPending = false;
   private pdaFound = new Set<number>();
   private puzzlesSolved = new Set<string>();
   private hasAntidote = false;
@@ -577,6 +588,18 @@ export class HospitalEngine {
   private saveSummary: SaveSummary | null = null;
   private lastAutoSaveElapsed = 0;
 
+  // Async Chunked Loading & Active Floor Optimization State
+  private sceneLoading = false;
+  private loadingProgress = 0;
+  private loadingMessage = 'Hastane sahnesi hazırlanıyor...';
+  private worldReady = false;
+  private worldBuildPromise: Promise<void> = Promise.resolve();
+  private floorLights: Record<number, Array<{ light: THREE.PointLight; x: number }>> = {};
+  private floorShadowCasters: Record<number, THREE.Mesh[]> = {};
+  private lastOptimizeX = -9999;
+  private lastOptimizeKey = -1;
+  private lastOptimizeOutside: boolean | null = null;
+
   // Bound event listeners for cleanup
   private onResizeBound = () => this.handleResize();
   private onKeyDownBound = (e: KeyboardEvent) => this.handleKeyDown(e);
@@ -602,6 +625,49 @@ export class HospitalEngine {
     );
   }
 
+  private loadStoredElevatorAdFloors(): FloorId[] {
+    try {
+      const raw = window.localStorage.getItem(ELEVATOR_AD_WATCHED_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as unknown;
+        if (Array.isArray(parsed)) {
+          const valid = parsed.filter((n): n is FloorId => typeof n === 'number' && n >= 1 && n <= 11);
+          return Array.from(new Set<FloorId>([1, ...valid]));
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return [1];
+  }
+
+  private persistElevatorAdFloors(): void {
+    try {
+      window.localStorage.setItem(
+        ELEVATOR_AD_WATCHED_STORAGE_KEY,
+        JSON.stringify(Array.from(this.elevatorAdWatchedFloors))
+      );
+    } catch {
+      // ignore
+    }
+  }
+
+  private markElevatorFloorAdWatched(floor: FloorId): void {
+    this.elevatorAdWatchedFloors.add(floor);
+    this.persistElevatorAdFloors();
+    this.saveGame(true);
+  }
+
+  private yieldFrame(): Promise<void> {
+    return new Promise((resolve) => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        window.setTimeout(resolve, 16);
+      } else {
+        requestAnimationFrame(() => resolve());
+      }
+    });
+  }
+
   constructor(container: HTMLElement, onUpdate: (snap: GameSnapshot) => void) {
     this.container = container;
     this.onUpdate = onUpdate;
@@ -612,12 +678,11 @@ export class HospitalEngine {
       this.generateRandomCodes();
     }
     this.initThree();
-    this.buildWorld();
     this.bindEvents();
-    this.setFloor(1, true);
     this.refreshSaveSummary();
     this.emitSnapshot();
     this.startLoop();
+    this.worldBuildPromise = this.buildWorldAsync();
   }
 
   private initThree(): void {
@@ -637,7 +702,7 @@ export class HospitalEngine {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 1.5));
     this.renderer.setSize(initW, initH);
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -673,7 +738,8 @@ export class HospitalEngine {
     this.sunLight.target.position.set(-32, 0, 0);
     if (!this.isSoftwareGl) {
       this.sunLight.castShadow = true;
-      this.sunLight.shadow.mapSize.set(1024, 1024);
+      const sunShadowRes = this.touchDevice ? 512 : 1024;
+      this.sunLight.shadow.mapSize.set(sunShadowRes, sunShadowRes);
       this.sunLight.shadow.camera.near = 2;
       this.sunLight.shadow.camera.far = 95;
       this.sunLight.shadow.camera.left = -28;
@@ -692,7 +758,7 @@ export class HospitalEngine {
     this.camera.add(this.flashlight);
     this.camera.add(this.flashlightTarget);
     this.flashlight.target = this.flashlightTarget;
-    if (!this.isSoftwareGl) {
+    if (!this.isSoftwareGl && !this.touchDevice) {
       this.flashlight.castShadow = true;
       this.flashlight.shadow.mapSize.set(512, 512);
       this.flashlight.shadow.bias = -0.0005;
@@ -801,11 +867,20 @@ export class HospitalEngine {
       typeof patch?.badgeNo === 'string' && patch.badgeNo.trim()
         ? patch.badgeNo.trim().slice(0, 12).toUpperCase()
         : base.badgeNo;
+    const gender =
+      patch?.gender === 'female' || patch?.gender === 'male'
+        ? patch.gender
+        : base.gender || DEFAULT_PLAYER_PROFILE.gender;
+    const hairStyle =
+      patch?.hairStyle ?? base.hairStyle ?? (gender === 'female' ? 'uzun' : 'kisa');
     return {
       name: rawName || DEFAULT_PLAYER_PROFILE.name,
+      gender,
       avatar: patch?.avatar ?? base.avatar,
       outfit: patch?.outfit ?? base.outfit,
       skinTone: patch?.skinTone || base.skinTone,
+      hairColor: patch?.hairColor || base.hairColor || DEFAULT_PLAYER_PROFILE.hairColor,
+      hairStyle,
       trait: patch?.trait ?? base.trait,
       badgeNo: rawBadge || DEFAULT_PLAYER_PROFILE.badgeNo,
     };
@@ -928,21 +1003,149 @@ export class HospitalEngine {
     }
   }
 
-  private buildWorld(): void {
-    // Build floors 1..9 standard wings, Kat 10 5139 Bio-Lab, and Kat 11 special 5139 finale
-    ([1, 2, 3, 4, 5, 6, 7, 8, 9] as FloorId[]).forEach((floorId) => {
-      this.buildFloor(floorId);
-    });
-    this.buildFloor10();
-    this.buildFloor11();
-    // Build Oda 5139 surreal inner chamber (isolated at z = -200)
-    this.buildInner5139();
-    // Build 3-Billion-Year-Later subterranean Basement (isolated at z = -400)
-    this.buildBasement();
-    // Build roaming hospital night-watchman
+  private async buildWorldAsync(): Promise<void> {
+    if (this.disposed) return;
+    this.loadingProgress = 10;
+    this.loadingMessage = 'Hastane girişi ve 1. kat yükleniyor...';
+    if (this.sceneLoading) this.emitSnapshot();
+
     this.buildStalker();
-    // Apply current dynamic codes to all 3D screens, X-rays, murals & papers
+    this.buildFloor(1);
+    this.indexFloorAssets(1);
+    this.setFloor(1, true);
+    this.loadingProgress = 22;
+    if (this.sceneLoading) this.emitSnapshot();
+    await this.yieldFrame();
+    if (this.disposed) return;
+
+    const batches: FloorId[][] = [
+      [2, 3],
+      [4, 5],
+      [6, 7],
+      [8, 9],
+    ];
+    for (let i = 0; i < batches.length; i++) {
+      for (const floorId of batches[i]) {
+        this.buildFloor(floorId);
+        this.indexFloorAssets(floorId);
+      }
+      this.loadingProgress = 34 + i * 11;
+      this.loadingMessage = `Kat ${batches[i][0]}–${batches[i][1]} modelleri ve ışıkları yükleniyor...`;
+      if (this.sceneLoading) this.emitSnapshot();
+      await this.yieldFrame();
+      if (this.disposed) return;
+    }
+
+    this.loadingProgress = 76;
+    this.loadingMessage = 'Kat 10 Biyo-Lab ve Kat 11 hazırlanıyor...';
+    if (this.sceneLoading) this.emitSnapshot();
+    this.buildFloor10();
+    this.indexFloorAssets(10);
+    this.buildFloor11();
+    this.indexFloorAssets(11);
+    await this.yieldFrame();
+    if (this.disposed) return;
+
+    this.loadingProgress = 88;
+    this.loadingMessage = 'Oda 5139 ve yeraltı bodrumu yükleniyor...';
+    if (this.sceneLoading) this.emitSnapshot();
+    this.buildInner5139();
+    this.indexFloorAssets(99);
+    this.buildBasement();
+    this.indexFloorAssets(100);
+    await this.yieldFrame();
+    if (this.disposed) return;
+
     this.syncDynamicCodeClues();
+    this.optimizeActiveFloorScene(true);
+    this.worldReady = true;
+    this.loadingProgress = 96;
+    if (this.sceneLoading) this.emitSnapshot();
+  }
+
+  private indexFloorAssets(floorKey: number): void {
+    const grp = this.floorGroups[floorKey];
+    if (!grp) return;
+    const lights: Array<{ light: THREE.PointLight; x: number }> = [];
+    const casters: THREE.Mesh[] = [];
+
+    grp.updateMatrixWorld(true);
+    grp.traverse((obj) => {
+      if ((obj as THREE.PointLight).isPointLight) {
+        const pl = obj as THREE.PointLight;
+        const wp = new THREE.Vector3();
+        pl.getWorldPosition(wp);
+        lights.push({ light: pl, x: wp.x });
+      } else if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh;
+        // Disable shadow casting on ceilings, floors, decals, and far perimeter walls
+        if (mesh.position.y > 3.05 || mesh.position.y < 0.15) {
+          mesh.castShadow = false;
+        } else if (mesh.castShadow) {
+          casters.push(mesh);
+        }
+      }
+    });
+
+    this.floorLights[floorKey] = lights;
+    this.floorShadowCasters[floorKey] = casters;
+    grp.visible = floorKey === (this.inBasement ? 100 : this.inInner5139 ? 99 : this.currentFloor);
+  }
+
+  private optimizeActiveFloorScene(force = false): void {
+    const activeKey = this.inBasement ? 100 : this.inInner5139 ? 99 : this.currentFloor;
+    const movedEnough = Math.abs(this.player.x - this.lastOptimizeX) > 2.2;
+    if (
+      !force &&
+      !movedEnough &&
+      activeKey === this.lastOptimizeKey &&
+      this.outsideHospital === this.lastOptimizeOutside
+    ) {
+      return;
+    }
+    this.lastOptimizeX = this.player.x;
+    this.lastOptimizeKey = activeKey;
+    this.lastOptimizeOutside = this.outsideHospital;
+
+    // Only keep the player's current floor group active
+    Object.entries(this.floorGroups).forEach(([k, grp]) => {
+      grp.visible = Number(k) === activeKey;
+    });
+
+    // Optimize directional sunlight shadows: only render shadow map outdoors on Floor 1
+    const allowSunShadows =
+      !this.isSoftwareGl &&
+      this.outsideHospital &&
+      !this.inBasement &&
+      !this.inInner5139 &&
+      activeKey === 1;
+    this.sunLight.castShadow = allowSunShadows;
+
+    // Cull unused outdoor lights when deep indoors
+    const showOutdoorLights = activeKey === 1 && (this.outsideHospital || this.player.x < -16);
+    for (const nl of this.outdoorNightLights) {
+      nl.visible = showOutdoorLights && nl.intensity > 0.01;
+    }
+    if (this.ambSirenLight) {
+      this.ambSirenLight.visible = showOutdoorLights;
+    }
+
+    // Cull distant PointLights & distant shadow casters on the active floor
+    const lights = this.floorLights[activeKey];
+    if (lights) {
+      for (const item of lights) {
+        const withinRange = Math.abs(item.x - this.player.x) < 22;
+        item.light.visible = withinRange && item.light.intensity > 0.01;
+      }
+    }
+
+    const casters = this.floorShadowCasters[activeKey];
+    if (casters) {
+      const enableShadows = !this.isSoftwareGl;
+      for (const mesh of casters) {
+        mesh.castShadow = enableShadows && Math.abs(mesh.position.x - this.player.x) < 15;
+      }
+    }
   }
 
   private addBox(
@@ -959,7 +1162,8 @@ export class HospitalEngine {
   ): THREE.Mesh {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
     mesh.position.set(x, y, z);
-    mesh.castShadow = !this.isSoftwareGl;
+    // Avoid expensive shadow passes on ceilings, floors, thin trims, and distant end walls
+    mesh.castShadow = !this.isSoftwareGl && solid && h >= 0.45 && y <= 3.05 && Math.abs(x) <= 23;
     mesh.receiveShadow = true;
     parent.add(mesh);
     if (solid) {
@@ -6257,6 +6461,7 @@ export class HospitalEngine {
     const eyeLight = new THREE.PointLight(0xfbbf24, 0.9, 7);
     eyeLight.position.set(0.35, 1.0, 0.25);
     g.add(eyeLight);
+    g.visible = false;
     this.scene.add(g);
 
     this.stalker = {
@@ -6278,15 +6483,48 @@ export class HospitalEngine {
 
   // --- Controls & Lifecycle ---
 
-  start(): void {
+  async start(): Promise<void> {
+    if (this.sceneLoading) return;
+    this.sceneLoading = true;
+    this.loadingProgress = this.worldReady ? 85 : Math.max(15, this.loadingProgress);
+    this.loadingMessage = this.worldReady
+      ? 'Hastane sahnesi ve sesler hazırlanıyor...'
+      : 'Hastane modelleri ve dokular yükleniyor...';
+    this.emitSnapshot();
+
     if (!window.localStorage.getItem(SAVE_STORAGE_KEY)) {
       this.generateRandomCodes();
     }
+
+    await this.worldBuildPromise;
+    if (this.disposed) return;
+
+    this.loadingProgress = 92;
+    this.loadingMessage = 'Ses motoru ve 3D ışıklar optimize ediliyor...';
+    this.emitSnapshot();
+    await this.yieldFrame();
+    if (this.disposed) return;
+
     this.applyPlayerProfileAppearance();
-    this.clock.getDelta();
-    this.started = true;
     this.audio.init();
     this.audio.setFloorAtmosphere(this.currentFloor);
+    this.optimizeActiveFloorScene(true);
+    this.updateDayNightAtmosphere(0.016);
+    try {
+      this.renderer.compile(this.scene, this.camera);
+    } catch {
+      // ignore shader precompile issues on older WebGL drivers
+    }
+
+    this.loadingProgress = 100;
+    this.loadingMessage = 'Hazır!';
+    this.emitSnapshot();
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 180));
+    if (this.disposed) return;
+
+    this.clock.getDelta();
+    this.sceneLoading = false;
+    this.started = true;
     this.requestPointerLock();
     const displayName = this.playerProfile.name || DEFAULT_PLAYER_PROFILE.name;
     this.say(
@@ -6296,13 +6534,72 @@ export class HospitalEngine {
     this.emitSnapshot();
   }
 
-  startNewGame(profile?: Partial<PlayerProfile>): void {
+  async startNewGame(profile?: Partial<PlayerProfile>): Promise<void> {
+    if (this.sceneLoading) return;
     if (profile) {
       this.setPlayerProfile(profile);
     }
     this.deleteSave();
+    this.resetSessionStateForNewGame();
     this.generateRandomCodes();
-    this.start();
+    await this.start();
+  }
+
+  private resetSessionStateForNewGame(): void {
+    this.over = false;
+    this.inInner5139 = false;
+    this.inBasement = false;
+    this.inKullerden = false;
+    this.worldsMerged = false;
+    this.outerTrailerPending = false;
+    this.basementVisited = false;
+    this.outsideHospital = true;
+    this.hasEnteredHospital = false;
+    this.elapsedSeconds = 0;
+    this.hospitalMinutes = 14.5 * 60;
+    this.flashlightOn = false;
+    this.flashlightBattery = 100;
+    this.unlockedFloors = new Set<FloorId>([1]);
+    this.elevatorAdWatchedFloors = new Set<FloorId>([1]);
+    this.pdaFound.clear();
+    this.puzzlesSolved.clear();
+    this.trippedBreakerFloors.clear();
+    this.hasAntidote = false;
+    this.confrontationTriggered = false;
+    this.basementCoreFound = false;
+    this.basementHiddenKeyFound = false;
+    this.hasEcho5132 = false;
+    this.pharmacyKits = 0;
+    this.treatedPatients.clear();
+    this.labSamples.clear();
+    this.keys.forEach((k) => {
+      k.found = false;
+    });
+    this.papers5139.forEach((p) => {
+      p.found = false;
+    });
+    this.staffItems.forEach((s) => {
+      s.found = false;
+    });
+    this.basementClues.forEach((c) => {
+      c.found = false;
+    });
+    for (const hd of this.hiddenDoors) {
+      hd.opened = false;
+      hd.collider.active = true;
+      hd.mesh.position.copy(hd.closedPos);
+    }
+    for (const ld of this.lockedDoors) {
+      ld.opened = false;
+      ld.collider.active = true;
+      ld.mesh.position.x = ld.closedX;
+    }
+    for (const syncFn of this.worldSyncCallbacks) {
+      syncFn();
+    }
+    if (this.floorGroups[1]) {
+      this.setFloor(1, true);
+    }
   }
 
 
@@ -6361,6 +6658,7 @@ export class HospitalEngine {
         flashlightOn: this.flashlightOn,
         flashlightBattery: this.flashlightBattery,
         unlockedFloors: Array.from(this.unlockedFloors),
+        elevatorAdWatchedFloors: Array.from(this.elevatorAdWatchedFloors),
         keysFoundIds: this.keys.filter((k) => k.found).map((k) => k.id),
         papersFoundIds: this.papers5139.filter((p) => p.found).map((p) => p.id),
         staffItemsFoundIds: this.staffItems.filter((s) => s.found).map((s) => s.id),
@@ -6400,12 +6698,27 @@ export class HospitalEngine {
     }
   }
 
-  continueFromSave(): boolean {
+  async continueFromSave(): Promise<boolean> {
+    if (this.sceneLoading) return false;
     try {
       const raw = window.localStorage.getItem(SAVE_STORAGE_KEY);
       if (!raw) return false;
       const d = JSON.parse(raw) as SavedGameData;
       if (!d || d.version !== 1) return false;
+
+      this.sceneLoading = true;
+      this.loadingProgress = this.worldReady ? 85 : Math.max(15, this.loadingProgress);
+      this.loadingMessage = 'Kayıtlı hastane sahnesi yükleniyor...';
+      this.emitSnapshot();
+
+      await this.worldBuildPromise;
+      if (this.disposed) return false;
+
+      this.loadingProgress = 93;
+      this.loadingMessage = 'Kayıtlı ilerleme ve sesler hazırlanıyor...';
+      this.emitSnapshot();
+      await this.yieldFrame();
+      if (this.disposed) return false;
 
       this.currentFloor = d.currentFloor ?? 1;
       this.worldsMerged = Boolean(d.worldsMerged);
@@ -6425,6 +6738,17 @@ export class HospitalEngine {
       for (let f = 1; f <= this.currentFloor; f++) {
         this.unlockedFloors.add(f as FloorId);
       }
+      if (Array.isArray(d.elevatorAdWatchedFloors) && d.elevatorAdWatchedFloors.length > 0) {
+        this.elevatorAdWatchedFloors = new Set<FloorId>([1, ...d.elevatorAdWatchedFloors]);
+      } else {
+        const storedWatched = this.loadStoredElevatorAdFloors();
+        const seeded = new Set<FloorId>(storedWatched);
+        for (let f = 1; f <= this.currentFloor; f++) {
+          seeded.add(f as FloorId);
+        }
+        this.elevatorAdWatchedFloors = seeded;
+      }
+      this.persistElevatorAdFloors();
       const keySet = new Set(d.keysFoundIds ?? []);
       this.keys.forEach((k) => {
         k.found = keySet.has(k.id);
@@ -6455,9 +6779,21 @@ export class HospitalEngine {
         this.psychDialAnswer = [...d.psychDialAnswer];
       }
       this.hasEcho5132 = Boolean(d.hasEcho5132);
-      if (d.playerProfile) {
+      const hasStoredProfile = Boolean(window.localStorage.getItem(PROFILE_STORAGE_KEY));
+      if (!hasStoredProfile && d.playerProfile) {
         this.playerProfile = this.sanitizeProfile(d.playerProfile);
         this.applyPlayerProfileAppearance();
+      }
+      if (this.inKullerden) {
+        let seenOuterTrailer = false;
+        try {
+          seenOuterTrailer = window.localStorage.getItem(OUTER_TRAILER_SEEN_KEY) === '1';
+        } catch {
+          seenOuterTrailer = false;
+        }
+        this.outerTrailerPending = !seenOuterTrailer;
+      } else {
+        this.outerTrailerPending = false;
       }
       if (Array.isArray(d.basementCluesData)) {
         const map = new Map(d.basementCluesData.map((bc) => [bc.id, bc]));
@@ -6515,10 +6851,17 @@ export class HospitalEngine {
         this.stalker.chasing = false;
       }
 
-      this.started = true;
+      this.optimizeActiveFloorScene(true);
       this.audio.init();
       this.audio.setFloorAtmosphere(this.currentFloor);
       this.updateDayNightAtmosphere(0.016);
+      if (!this.inKullerden) {
+        try {
+          this.renderer.compile(this.scene, this.camera);
+        } catch {
+          // ignore
+        }
+      }
       if (this.inInner5139) {
         (this.scene.background as THREE.Color).setHex(0x090205);
         (this.scene.fog as THREE.FogExp2).color.setHex(0x090205);
@@ -6534,6 +6877,16 @@ export class HospitalEngine {
       this.lastSavedAt = d.savedAt;
       this.lastAutoSaveElapsed = this.elapsedSeconds;
       this.audio.setExternalSuspend(this.inKullerden);
+
+      this.loadingProgress = 100;
+      this.loadingMessage = 'Hazır!';
+      this.emitSnapshot();
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 160));
+      if (this.disposed) return false;
+
+      this.clock.getDelta();
+      this.sceneLoading = false;
+      this.started = true;
       if (this.inKullerden) {
         this.exitLock();
       } else {
@@ -6543,6 +6896,8 @@ export class HospitalEngine {
       this.emitSnapshot();
       return true;
     } catch {
+      this.sceneLoading = false;
+      this.emitSnapshot();
       return false;
     }
   }
@@ -6550,9 +6905,12 @@ export class HospitalEngine {
   deleteSave(): void {
     try {
       window.localStorage.removeItem(SAVE_STORAGE_KEY);
+      window.localStorage.removeItem(ELEVATOR_AD_WATCHED_STORAGE_KEY);
     } catch {
       // ignore
     }
+    this.unlockedFloors = new Set<FloorId>([1]);
+    this.elevatorAdWatchedFloors = new Set<FloorId>([1]);
     this.generateRandomCodes();
     this.saveSummary = null;
     this.lastSavedAt = null;
@@ -6709,17 +7067,57 @@ export class HospitalEngine {
     this.updateElevatorDisplayCanvas(rig, String(floor), 'idle');
   }
 
-  selectElevatorFloor(targetFloor: FloorId): void {
+  async selectElevatorFloor(targetFloor: FloorId): Promise<void> {
+    if (this.elevatorAdPending) return;
+
+    // 1. Kilitli katlara reklam KESINLIKLE yasak: kart olmadan kilidi acma, reklam gosterme, hareket ettirme
     if (!this.unlockedFloors.has(targetFloor)) {
       this.audio.playLockedDoor();
-      this.say('Asansör', `Kat ${targetFloor} erişimi kilitli! Önce alt katlardaki asansör kartını bul.`);
+      this.say(
+        'Kilitli / Erişim Kartı Gerekli',
+        `Kat ${targetFloor} erişimi kilitli! Önce bulmacaları çözüp Kat ${targetFloor} asansör erişim kartını al.`
+      );
       return;
     }
+
     this.audio.playPuzzleClick(760);
     if (!this.inBasement && !this.inInner5139 && targetFloor === this.currentFloor) {
       this.closeElevator();
       this.say('Asansör', `Zaten Kat ${targetFloor} seviyesindesin.`);
       return;
+    }
+
+    // 2. Sadece kartla kilidi acilmis kata ILK CIKISTA odullu video reklam oynat (sonraki gidislerde tekrar izlenmez)
+    const needsFirstAscentRewardedAd =
+      targetFloor > 1 && !this.elevatorAdWatchedFloors.has(targetFloor);
+
+    if (needsFirstAscentRewardedAd) {
+      this.elevatorAdPending = true;
+      this.emitSnapshot();
+      try {
+        const adResult = await showRewarded(`elevator_unlock_floor_${targetFloor}`);
+        if (this.disposed) return;
+
+        if (adResult.rewarded) {
+          this.markElevatorFloorAdWatched(targetFloor);
+        } else if (adResult.unavailable) {
+          // Internet yoksa veya reklam yuklenemezse oyuncu oyunda kilitlenmesin, asansor ciksin
+          this.say(
+            'Asansör',
+            `Kat ${targetFloor} için video reklam yüklenemedi; asansör devam ediyor.`
+          );
+        } else {
+          // Kullanici reklami tamamlamadan erken kapattiysa beklet ve uyar
+          this.say(
+            'Asansör · Ödüllü Reklam',
+            adResult.message || `Kat ${targetFloor} ilk çıkışı için reklamı tamamlamalısın.`
+          );
+          return;
+        }
+      } finally {
+        this.elevatorAdPending = false;
+        this.emitSnapshot();
+      }
     }
 
     this.elevatorOpen = false;
@@ -6988,13 +7386,10 @@ export class HospitalEngine {
     this.currentFloor = floor;
     const newOz = FLOOR_Z[floor];
 
-    Object.entries(this.floorGroups).forEach(([k, grp]) => {
-      grp.visible = Number(k) === floor;
-    });
-
     this.player.x = keptX;
     this.player.z = newOz + zOffset;
     this.outsideHospital = false;
+    this.optimizeActiveFloorScene(true);
 
     const stalkerActive = floor >= 2 && floor <= 9;
     this.stalker.group.visible = stalkerActive;
@@ -7023,9 +7418,6 @@ export class HospitalEngine {
     this.inInner5139 = false;
     this.inBasement = false;
     this.currentFloor = floor;
-    for (let f = 1; f <= floor; f++) {
-      this.unlockedFloors.add(f as FloorId);
-    }
     this.elevatorPhase = 'idle';
     this.elevatorDoorsTargetOpen = false;
     this.elevatorOpenAmount = 0;
@@ -7033,11 +7425,6 @@ export class HospitalEngine {
     this.elevatorVerticalOffset = 0;
     this.syncElevatorRigImmediate(floor, 0);
     const oz = FLOOR_Z[floor];
-
-    // Toggle floor group visibility for 60fps performance
-    Object.entries(this.floorGroups).forEach(([k, grp]) => {
-      grp.visible = Number(k) === floor;
-    });
 
     if (instant && floor === 1) {
       // Spawn outside the hospital courtyard facing the automatic sliding entrance doors
@@ -7053,16 +7440,21 @@ export class HospitalEngine {
     }
     this.player.pitch = 0;
 
+    // Toggle floor group visibility & optimize active lights/shadows
+    this.optimizeActiveFloorScene(true);
+
     // Place watchman on floors 2..9 (Kat 10 focuses purely on the 5-room finale puzzles)
     const stalkerActive = floor >= 2 && floor <= 9;
-    this.stalker.group.visible = stalkerActive;
-    if (stalkerActive) {
-      this.stalker.floor = floor;
-      this.stalker.x = -8;
-      this.stalker.z = oz;
-      this.stalker.chasing = false;
-      this.stalker.patrolSpeed = 1.3 + Math.min(6, floor - 2) * 0.14;
-      this.stalker.chaseSpeed = 2.05 + Math.min(6, floor - 2) * 0.16;
+    if (this.stalker?.group) {
+      this.stalker.group.visible = stalkerActive;
+      if (stalkerActive) {
+        this.stalker.floor = floor;
+        this.stalker.x = -8;
+        this.stalker.z = oz;
+        this.stalker.chasing = false;
+        this.stalker.patrolSpeed = 1.3 + Math.min(6, floor - 2) * 0.14;
+        this.stalker.chaseSpeed = 2.05 + Math.min(6, floor - 2) * 0.16;
+      }
     }
 
     const meta = FLOOR_META[floor];
@@ -7077,14 +7469,12 @@ export class HospitalEngine {
   private enterInnerChamber(): void {
     this.inInner5139 = true;
     this.inBasement = false;
-    Object.entries(this.floorGroups).forEach(([k, grp]) => {
-      grp.visible = Number(k) === 99;
-    });
-    this.stalker.group.visible = false;
+    if (this.stalker?.group) this.stalker.group.visible = false;
     this.player.x = 0;
     this.player.z = -182;
     this.player.yaw = 0;
     this.player.pitch = 0;
+    this.optimizeActiveFloorScene(true);
     (this.scene.background as THREE.Color).setHex(0x090205);
     const fog = this.scene.fog as THREE.FogExp2;
     fog.color.setHex(0x090205);
@@ -7116,14 +7506,12 @@ export class HospitalEngine {
     this.inInner5139 = false;
     this.inBasement = true;
     this.basementVisited = true;
-    Object.entries(this.floorGroups).forEach(([k, grp]) => {
-      grp.visible = Number(k) === 100;
-    });
     this.stalker.group.visible = false;
     this.player.x = -18.0;
     this.player.z = -400;
     this.player.yaw = -Math.PI / 2;
     this.player.pitch = fromCutscene ? -0.45 : 0;
+    this.optimizeActiveFloorScene(true);
     (this.scene.background as THREE.Color).setHex(0x050908);
     const fog = this.scene.fog as THREE.FogExp2;
     fog.color.setHex(0x050908);
@@ -7145,9 +7533,20 @@ export class HospitalEngine {
     this.inBasement = false;
     this.inInner5139 = false;
     this.inKullerden = true;
+    this.outerTrailerPending = true;
     this.audio.setExternalSuspend(true);
     this.exitLock();
     this.saveGame(true);
+    this.emitSnapshot();
+  }
+
+  dismissOuterTrailer(): void {
+    this.outerTrailerPending = false;
+    try {
+      window.localStorage.setItem(OUTER_TRAILER_SEEN_KEY, '1');
+    } catch {
+      // ignore
+    }
     this.emitSnapshot();
   }
 
@@ -7163,6 +7562,7 @@ export class HospitalEngine {
       this.inBasement = false;
       this.inInner5139 = false;
       this.inKullerden = true;
+      this.outerTrailerPending = true;
       this.audio.setExternalSuspend(true);
       this.exitLock();
       this.blackoutOpacity = 0;
@@ -7173,13 +7573,11 @@ export class HospitalEngine {
 
   private exitInnerChamber(): void {
     this.inInner5139 = false;
-    Object.entries(this.floorGroups).forEach(([k, grp]) => {
-      grp.visible = Number(k) === 11;
-    });
     this.stalker.group.visible = false;
     this.player.x = 14;
     this.player.z = FLOOR_Z[11] - 1.2;
     this.player.yaw = Math.PI;
+    this.optimizeActiveFloorScene(true);
     this.updateDayNightAtmosphere(0.016);
     this.say('Kat 11', '5139’dan çıktın! 11 anahtarla batıdaki Teras Tahliye Kapısından kaçabilirsin.');
     this.emitSnapshot();
@@ -7513,6 +7911,7 @@ export class HospitalEngine {
     const h = this.container.clientHeight || window.innerHeight;
     this.touchDevice = this.detectTouchDevice();
     this.updateResponsiveCamera(w, h);
+    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 1.5));
     this.renderer.setSize(w, h);
   }
 
@@ -7588,10 +7987,10 @@ export class HospitalEngine {
   private startLoop(): void {
     const tick = () => {
       if (this.disposed) return;
-      if (!this.started) {
-        this.renderer.render(this.scene, this.camera);
+      if (!this.started || this.sceneLoading || this.inKullerden) {
+        this.clock.getDelta();
         if (this.isSoftwareGl) {
-          this.afterDraw(tick);
+          this.rafId = window.setTimeout(tick, 120);
         } else {
           this.rafId = requestAnimationFrame(tick);
         }
@@ -8112,17 +8511,22 @@ export class HospitalEngine {
         this.elevatorVerticalOffset = 0;
       }
 
-      // Flashlight battery & eerie flicker
+      // Flashlight battery & eerie flicker + toggle visibility to skip shadow/light shaders when off
       if (this.flashlightOn && !this.isHiding) {
         const drainRate = this.playerProfile.trait === 'enerjik' ? 0.14 : 0.25;
         this.flashlightBattery = Math.max(12, this.flashlightBattery - dt * drainRate);
         const flicker = this.stalkerDanger > 0.55 && Math.sin(this.elapsedSeconds * 34) > 0.6 ? 0.35 : 1;
+        this.flashlight.visible = true;
         this.flashlight.intensity = 4.6 * flicker;
       } else {
         const chargeRate = this.playerProfile.trait === 'enerjik' ? 3.8 : 2.5;
         this.flashlightBattery = Math.min(100, this.flashlightBattery + dt * chargeRate);
         this.flashlight.intensity = 0;
+        this.flashlight.visible = false;
       }
+
+      // Dynamically optimize active floor lights & shadow casters as player walks
+      this.optimizeActiveFloorScene(false);
 
       // Update Hidden & Locked Door sliding animations
       for (const hd of this.hiddenDoors) {
@@ -8199,6 +8603,7 @@ export class HospitalEngine {
           fl.light.intensity = dim ? 0.18 : fl.baseIntensity * 0.72;
           (fl.bulb.material as THREE.MeshBasicMaterial).color.setHex(dim ? 0x334155 : fl.colorHex);
         }
+        fl.light.visible = fl.light.intensity > 0.01 && Math.abs(fl.light.position.x - this.player.x) < 22;
       }
 
       const beaconColor =
@@ -8216,10 +8621,14 @@ export class HospitalEngine {
           if (eb.light) {
             eb.light.color.setHex(beaconColor);
             eb.light.intensity = pulse * (this.emergencyCodeActive ? 1.8 : 1.0);
+            eb.light.visible = eb.light.intensity > 0.01 && Math.abs(eb.light.position.x - this.player.x) < 24;
           }
           eb.domeMat.color.setHex(pulse > 0.35 ? beaconColor : 0x262626);
         } else {
-          if (eb.light) eb.light.intensity = 0;
+          if (eb.light) {
+            eb.light.intensity = 0;
+            eb.light.visible = false;
+          }
           eb.domeMat.color.setHex(0x1e293b);
         }
       }
@@ -8245,12 +8654,12 @@ export class HospitalEngine {
           rm.mesh.position.y = rm.baseY + Math.sin(this.elapsedSeconds * 2.4) * 0.06;
         }
       }
-      if (activeFloor === 1 && this.ambSirenRedMat && this.ambSirenBlueMat && this.ambSirenLight) {
+      if (activeFloor === 1 && this.ambSirenRedMat && this.ambSirenBlueMat && this.ambSirenLight && this.outsideHospital) {
         const flashPhase = Math.sin(this.elapsedSeconds * 7.5) > 0;
         this.ambSirenRedMat.color.setHex(flashPhase ? 0xef4444 : 0x450a0a);
         this.ambSirenBlueMat.color.setHex(flashPhase ? 0x172554 : 0x60a5fa);
         this.ambSirenLight.color.setHex(flashPhase ? 0xef4444 : 0x3b82f6);
-        this.ambSirenLight.intensity = this.outsideHospital ? 1.55 : 0.35;
+        this.ambSirenLight.intensity = 1.55;
       }
 
       // Dust drift
@@ -8401,6 +8810,7 @@ export class HospitalEngine {
     }
 
     const st = this.stalker;
+    if (!st?.group) return;
     if (st.alertCooldown > 0) st.alertCooldown -= dt;
 
     const dx = this.player.x - st.x;
@@ -8505,7 +8915,7 @@ export class HospitalEngine {
       this.puzzlesSolved.has(id)
     ).length;
 
-    this.onUpdate({
+    const rawSnapshot: GameSnapshot = {
       started: this.started,
       paused: this.isOverlayOpen(),
       over: this.over,
@@ -8583,7 +8993,18 @@ export class HospitalEngine {
       saveSummary: this.saveSummary,
       lastSavedAt: this.lastSavedAt,
       playerProfile: { ...this.playerProfile },
-    });
+      sceneLoading: this.sceneLoading,
+      loadingProgress: this.loadingProgress,
+      loadingMessage: this.loadingMessage,
+      elevatorAdPending: this.elevatorAdPending,
+      elevatorAdWatchedFloors: Array.from(this.elevatorAdWatchedFloors).sort((a, b) => a - b),
+      outerTrailerPending: this.outerTrailerPending,
+    };
+    this.onUpdate(translateHospitalSnapshot(rawSnapshot));
+  }
+
+  public refreshLanguage(): void {
+    this.emitSnapshot();
   }
 
   dispose(): void {

@@ -83,21 +83,29 @@ jobs:
           rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
           rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
 
-      - name: Assemble Android Debug APK
+      - name: Assemble Android Debug APK & Signed Release AAB
         env:
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug bundleRelease
 
-      - name: Rename APK with Version Number
+      - name: Rename APK & Play Store AAB with Version Number
         run: |
           mv android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/Kullerden-v1.0.${{ github.run_number }}.apk
+          mv android/app/build/outputs/bundle/release/app-release.aab android/app/build/outputs/bundle/release/Kullerden-PlayStore-v1.0.${{ github.run_number }}.aab
 
       - name: Upload Kullerden APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Kullerden-APK-v1.0.${{ github.run_number }}
           path: android/app/build/outputs/apk/debug/Kullerden-v1.0.${{ github.run_number }}.apk
+          if-no-files-found: error
+
+      - name: Upload Kullerden Play Store AAB Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kullerden-AAB-v1.0.${{ github.run_number }}
+          path: android/app/build/outputs/bundle/release/Kullerden-PlayStore-v1.0.${{ github.run_number }}.aab
           if-no-files-found: error

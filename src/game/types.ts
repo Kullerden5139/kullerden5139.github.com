@@ -28,15 +28,20 @@ export interface BasementClue {
   found: boolean;
 }
 
+export type PlayerGender = 'male' | 'female';
+export type HairStyleId = 'kisa' | 'daginik' | 'kel' | 'uzun' | 'at_kuyrugu' | 'kisa_kadin';
 export type PlayerAvatarId = 'arastirmaci' | 'cerrah' | 'nobetci' | 'anka';
 export type PlayerOutfitId = 'cerrahi_turkuaz' | 'karantina_amber' | 'anka_kizil' | 'gece_antrasit';
 export type PlayerTraitId = 'enerjik' | 'hizli' | 'dikkatli';
 
 export interface PlayerProfile {
   name: string;
+  gender: PlayerGender;
   avatar: PlayerAvatarId;
   outfit: PlayerOutfitId;
   skinTone: string;
+  hairColor: string;
+  hairStyle?: HairStyleId;
   trait: PlayerTraitId;
   badgeNo: string;
 }
@@ -208,4 +213,10 @@ export interface GameSnapshot {
   saveSummary: SaveSummary | null;
   lastSavedAt: number | null;
   playerProfile: PlayerProfile;
+  sceneLoading: boolean;
+  loadingProgress: number;
+  loadingMessage: string;
+  elevatorAdPending: boolean;
+  elevatorAdWatchedFloors: FloorId[];
+  outerTrailerPending: boolean;
 }

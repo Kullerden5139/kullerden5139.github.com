@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CassetteTape, FileText, Lock, Play, Radio, Square, Train, Cpu, Volume2, VolumeX, X } from 'lucide-react';
+import { getSpeechLang, tx, useAppLang, type AppLang } from '../game/i18n';
 
 export interface LoreRecord {
   id: string;
@@ -109,6 +110,88 @@ export const LORE_RECORDS: LoreRecord[] = [
   },
 ];
 
+const LORE_RECORDS_EN: Record<
+  string,
+  Pick<LoreRecord, 'title' | 'dateLabel' | 'author' | 'locationHint' | 'content' | 'voiceText'>
+> = {
+  fam_1: {
+    title: 'Tape #01 · Mother’s Last Voice',
+    dateLabel: 'Year 0 · Before the Great Ashes',
+    author: 'Mother (Elena)',
+    locationHint: 'Ruined Starter House (Near Station / Home)',
+    content:
+      '“If this tape ever reaches your hands, know that we loved you dearly. Even through those long nights at Sifa Hospital, we never lost hope. When Protocol 5139 is complete, we will reunite.”',
+    voiceText:
+      'If this tape ever reaches your hands, know that we loved you dearly. When Protocol 5139 is complete, we will reunite.',
+  },
+  time_1: {
+    title: 'Time Calibration Log · Why 3 Billion Years?',
+    dateLabel: 'Year 3,000,000,000 · Ruined House Terminal',
+    author: 'Main Bunker Computer',
+    locationHint: 'Ruined Town Houses & Debris',
+    content:
+      '“Due to the cryogenic sleep chamber and a time core anomaly surge, a 3-billion-year timespan was sealed off. Carbon-friction marks on the walls and star charts prove this massive temporal leap.”',
+    voiceText:
+      'Cryogenic sleep and a time core surge created a three-billion-year gap. Star charts and carbon clocks confirm it.',
+  },
+  fam_2: {
+    title: 'Ruined House #3 · Kitchen Counter Note',
+    dateLabel: 'Year 2 · Bunker Era',
+    author: 'Father (Kaan)',
+    locationHint: 'Collapsed House Ruins',
+    content:
+      '“Kids, if you return here once the ash storm outside settles, search inside the old ruined houses. You must assemble the rocket parts hidden in the stations by solving the puzzle consoles.”',
+    voiceText:
+      'Kids, search inside the old ruined houses once the ash storm clears. Solve the station puzzle consoles to assemble the rocket parts.',
+  },
+  train_1: {
+    title: 'Wrecked Train Station Archive · Line #7',
+    dateLabel: 'Year 12 · Underground Railway',
+    author: 'Station Chief Kaan',
+    locationHint: 'Houses Near the Broken Station',
+    content:
+      '“The train tracks warped from electromagnetic storms and the bunker blast. The rocket parts will not unlock until you enter the station through the open door and solve its puzzle console.”',
+    voiceText:
+      'The tracks warped under electromagnetic storms. Rocket parts will stay locked until you solve the puzzle console inside the station.',
+  },
+  alien_1: {
+    title: 'Xeno-Archaeology Log #904 · Alien Signal',
+    dateLabel: 'Unknown Era · Deep Space',
+    author: 'Unknown Frequency',
+    locationHint: 'Mossy Large Ruined Houses',
+    content:
+      '“Kzzz... This planet’s time loop has shattered. After 3 billion years of silence, carbon-based life signals have been detected. Protocol 5139 is a bridge between universes...”',
+    voiceText:
+      'The time loop has shattered. Carbon-based life signals detected after three billion years of silence. Protocol 5139 is a bridge between universes.',
+  },
+  fam_3: {
+    title: 'Sibling’s Sketchbook · Star Tower',
+    dateLabel: 'Year 4 · Before the Great Exodus',
+    author: 'Sibling (Deniz)',
+    locationHint: 'Collapsed Neighborhood Houses',
+    content:
+      '“The stars have completely shifted places in the night sky. Even the rusty robots on the platform no longer recognize the heavens, yet they are still waiting for the day we return.”',
+    voiceText:
+      'The stars have completely shifted in the night sky. Even the rusty platform robots still wait for our return.',
+  },
+  time_2: {
+    title: 'Charred Observatory Log · 3-Billion-Year Drift',
+    dateLabel: 'Year 3,000,000,001 · Ruined Observatory',
+    author: 'Astrophysicist Dr. Selin',
+    locationHint: 'Distant Ruined Houses',
+    content:
+      '“The aging of our sun and continental drift prove we slept for three billion years. Our family etched every piece of data onto these cassettes so you would never lose the truth.”',
+    voiceText:
+      'The aging of our sun and continental drift prove we slept for three billion years. Our family recorded everything onto these cassettes.',
+  },
+};
+
+function getLocalizedLoreRecord(rec: LoreRecord, lang: AppLang): LoreRecord {
+  if (lang !== 'en') return rec;
+  const ov = LORE_RECORDS_EN[rec.id];
+  return ov ? { ...rec, ...ov } : rec;
+}
+
 interface FamilyCassettesModalProps {
   foundIds: string[];
   muted: boolean;
@@ -126,6 +209,7 @@ export const FamilyCassettesModal: React.FC<FamilyCassettesModalProps> = ({
   onPlayAudio,
   onStopAudio,
 }) => {
+  const [lang] = useAppLang();
   const firstUnlocked = LORE_RECORDS.find((r) => foundIds.includes(r.id)) ?? LORE_RECORDS[0];
   const [selectedId, setSelectedId] = useState<string>(firstUnlocked.id);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -136,8 +220,9 @@ export const FamilyCassettesModal: React.FC<FamilyCassettesModalProps> = ({
   const utterRef = useRef<SpeechSynthesisUtterance | null>(null);
   const playSeqRef = useRef(0);
 
-  const activeRecord = LORE_RECORDS.find((r) => r.id === selectedId) ?? LORE_RECORDS[0];
-  const isUnlocked = foundIds.includes(activeRecord.id);
+  const rawActiveRecord = LORE_RECORDS.find((r) => r.id === selectedId) ?? LORE_RECORDS[0];
+  const activeRecord = getLocalizedLoreRecord(rawActiveRecord, lang);
+  const isUnlocked = foundIds.includes(rawActiveRecord.id);
 
   const stopPlayback = () => {
     playSeqRef.current += 1;
@@ -195,17 +280,17 @@ export const FamilyCassettesModal: React.FC<FamilyCassettesModalProps> = ({
 
   const playRecordDirect = (rec: LoreRecord) => {
     if (muted) return;
+    const locRec = getLocalizedLoreRecord(rec, lang);
     stopPlayback();
     const seq = playSeqRef.current;
     setIsPlaying(true);
 
     if (onPlayAudio) {
-      onPlayAudio(rec);
+      onPlayAudio(locRec);
     }
 
     let speechSucceeded = false;
 
-    // 1. Reliable Web Audio Cassette Deck (mechanical clack + pink-noise tape hiss + motor hum + warm tape chimes + modulated voice cadence)
     const startWebAudio = async () => {
       try {
         const AC =
@@ -227,7 +312,6 @@ export const FamilyCassettesModal: React.FC<FamilyCassettesModalProps> = ({
         master.connect(ctx.destination);
         activeNodesRef.current.push(master);
 
-        // Pink noise buffer (warmer, natural analog tape floor)
         const len = Math.floor(ctx.sampleRate * 3.0);
         const pinkBuf = ctx.createBuffer(1, len, ctx.sampleRate);
         const pd = pinkBuf.getChannelData(0);
@@ -244,7 +328,6 @@ export const FamilyCassettesModal: React.FC<FamilyCassettesModalProps> = ({
           b6 = w * 0.115926;
         }
 
-        // Mechanical cassette button click-clack (2 quick thuds)
         [0, 0.075].forEach((offset, idx) => {
           const ct = now + offset;
           const clackOsc = ctx.createOscillator();
@@ -262,7 +345,6 @@ export const FamilyCassettesModal: React.FC<FamilyCassettesModalProps> = ({
           activeNodesRef.current.push(clackOsc);
         });
 
-        // Subtle cassette motor hum (60 Hz + 120 Hz harmonic)
         const motorOsc = ctx.createOscillator();
         const motorG = ctx.createGain();
         motorOsc.type = 'sine';
@@ -277,13 +359,12 @@ export const FamilyCassettesModal: React.FC<FamilyCassettesModalProps> = ({
         motorOsc.stop(now + 6.7);
         activeNodesRef.current.push(motorOsc);
 
-        // Warm analog tape hiss bed
         const hissSrc = ctx.createBufferSource();
         hissSrc.buffer = pinkBuf;
         hissSrc.loop = true;
         const bp = ctx.createBiquadFilter();
         bp.type = 'bandpass';
-        bp.frequency.value = rec.category === 'alien' ? 1950 : 1200;
+        bp.frequency.value = locRec.category === 'alien' ? 1950 : 1200;
         bp.Q.value = 1.1;
         const hissG = ctx.createGain();
         hissG.gain.setValueAtTime(0.001, now);
@@ -297,22 +378,21 @@ export const FamilyCassettesModal: React.FC<FamilyCassettesModalProps> = ({
         hissSrc.stop(now + 6.7);
         activeNodesRef.current.push(hissSrc);
 
-        // Warm atmospheric cassette theme notes
         const waveType: OscillatorType =
-          rec.category === 'alien' ? 'sawtooth' : rec.category === 'train' ? 'triangle' : 'sine';
-        rec.tone.forEach((freq, idx) => {
+          locRec.category === 'alien' ? 'sawtooth' : locRec.category === 'train' ? 'triangle' : 'sine';
+        locRec.tone.forEach((freq, idx) => {
           const st = now + 0.18 + idx * 0.44;
           const osc = ctx.createOscillator();
           const osc2 = ctx.createOscillator();
           const flt = ctx.createBiquadFilter();
           const g = ctx.createGain();
           flt.type = 'lowpass';
-          flt.frequency.value = rec.category === 'alien' ? 1850 : 1350;
+          flt.frequency.value = locRec.category === 'alien' ? 1850 : 1350;
           osc.type = waveType;
           osc2.type = 'sine';
           osc.frequency.setValueAtTime(freq, st);
           osc2.frequency.setValueAtTime(freq * 1.003, st);
-          if (rec.category === 'alien') {
+          if (locRec.category === 'alien') {
             osc.frequency.exponentialRampToValueAtTime(freq * 0.86, st + 0.38);
           }
           g.gain.setValueAtTime(0.001, st);
@@ -329,13 +409,12 @@ export const FamilyCassettesModal: React.FC<FamilyCassettesModalProps> = ({
           activeNodesRef.current.push(osc, osc2);
         });
 
-        // Gentle cassette voice/telemetry cadence backup after 2.4s if speechSynthesis is unavailable
         const speechWait = window.setTimeout(() => {
           if (playSeqRef.current !== seq || speechSucceeded) return;
           if (!audioCtxRef.current || audioCtxRef.current.state !== 'running') return;
           const c = audioCtxRef.current;
           const t0 = c.currentTime + 0.02;
-          const baseF = rec.category === 'alien' ? 165 : rec.category === 'time' ? 132 : 178;
+          const baseF = locRec.category === 'alien' ? 165 : locRec.category === 'time' ? 132 : 178;
           for (let i = 0; i < 12; i++) {
             const st = t0 + i * 0.24;
             const vo = c.createOscillator();
@@ -367,20 +446,22 @@ export const FamilyCassettesModal: React.FC<FamilyCassettesModalProps> = ({
 
     void startWebAudio();
 
-    // 2. Turkish SpeechSynthesis playback (delayed 110ms after cancel() to prevent Chrome silent-cancel bug)
     speechTimerRef.current = window.setTimeout(() => {
       if (playSeqRef.current !== seq) return;
       try {
         if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
           const voices = window.speechSynthesis.getVoices?.() ?? [];
-          const trVoice =
-            voices.find((v) => /^tr[-_]?TR/i.test(v.lang)) ??
-            voices.find((v) => /^tr/i.test(v.lang));
-          const utter = new SpeechSynthesisUtterance(rec.voiceText);
-          utter.lang = trVoice?.lang || 'tr-TR';
-          if (trVoice) utter.voice = trVoice;
-          utter.rate = rec.category === 'alien' ? 0.84 : 0.94;
-          utter.pitch = rec.category === 'alien' ? 0.72 : rec.category === 'time' ? 0.86 : 1.02;
+          const targetLang = getSpeechLang(lang);
+          const langPrefix = lang === 'en' ? /^en/i : /^tr/i;
+          const exactRegex = lang === 'en' ? /^en[-_]?US/i : /^tr[-_]?TR/i;
+          const pickedVoice =
+            voices.find((v) => exactRegex.test(v.lang)) ??
+            voices.find((v) => langPrefix.test(v.lang));
+          const utter = new SpeechSynthesisUtterance(locRec.voiceText);
+          utter.lang = pickedVoice?.lang || targetLang;
+          if (pickedVoice) utter.voice = pickedVoice;
+          utter.rate = locRec.category === 'alien' ? 0.84 : 0.94;
+          utter.pitch = locRec.category === 'alien' ? 0.72 : locRec.category === 'time' ? 0.86 : 1.02;
           utter.volume = 0.95;
           utter.onstart = () => {
             if (playSeqRef.current === seq) speechSucceeded = true;
@@ -415,10 +496,20 @@ export const FamilyCassettesModal: React.FC<FamilyCassettesModalProps> = ({
             <Radio className="h-5 w-5 shrink-0 text-[#34d399] animate-pulse" />
             <div className="min-w-0">
               <h2 className="truncate font-display text-base font-bold tracking-wide text-[#a7f3d0] sm:text-lg">
-                Küllerden 5139 · Kırılmış Ev Kasetleri & Kayıtlar
+                {tx(
+                  'Küllerden 5139 · Kırılmış Ev Kasetleri & Kayıtlar',
+                  'From the Ashes 5139 · Ruined House Tapes & Logs',
+                  lang
+                )}
               </h2>
               <p className="text-[11px] text-[#7aa29b]">
-                Keşfedilen: <strong className="text-[#34d399]">{foundIds.length} / {LORE_RECORDS.length}</strong> · Parlayan kasetleri kırılmış evlerin içinden [E] ile topla
+                {tx('Keşfedilen:', 'Discovered:', lang)}{' '}
+                <strong className="text-[#34d399]">{foundIds.length} / {LORE_RECORDS.length}</strong> ·{' '}
+                {tx(
+                  'Parlayan kasetleri kırılmış evlerin içinden [E] ile topla',
+                  'Collect glowing cassettes inside ruined houses with [E]',
+                  lang
+                )}
               </p>
             </div>
           </div>
@@ -427,7 +518,7 @@ export const FamilyCassettesModal: React.FC<FamilyCassettesModalProps> = ({
             <button
               type="button"
               onClick={onToggleMute}
-              title={muted ? 'Sesi Aç' : 'Sesi Kapat'}
+              title={muted ? tx('Sesi Aç', 'Unmute', lang) : tx('Sesi Kapat', 'Mute', lang)}
               className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                 muted
                   ? 'border-[#f87171]/60 bg-[#2a1418] text-[#fca5a5]'
@@ -435,7 +526,9 @@ export const FamilyCassettesModal: React.FC<FamilyCassettesModalProps> = ({
               }`}
             >
               {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-              <span className="hidden sm:inline">{muted ? 'Ses Kapalı' : 'Ses Açık'}</span>
+              <span className="hidden sm:inline">
+                {muted ? tx('Ses Kapalı', 'Muted', lang) : tx('Ses Açık', 'Sound On', lang)}
+              </span>
             </button>
             <button
               type="button"
@@ -455,9 +548,10 @@ export const FamilyCassettesModal: React.FC<FamilyCassettesModalProps> = ({
           {/* Records List */}
           <div className="flex flex-col gap-2 sm:col-span-1 max-h-[42vh] sm:max-h-[54vh] overflow-y-auto pr-1">
             <span className="font-mono-num text-[11px] uppercase tracking-wider text-[#7aa29b]">
-              Kırık Ev Arşivi ({foundIds.length}/{LORE_RECORDS.length})
+              {tx('Kırık Ev Arşivi', 'Ruined House Archive', lang)} ({foundIds.length}/{LORE_RECORDS.length})
             </span>
-            {LORE_RECORDS.map((rec) => {
+            {LORE_RECORDS.map((rawRec) => {
+              const rec = getLocalizedLoreRecord(rawRec, lang);
               const unlocked = foundIds.includes(rec.id);
               const isSelected = rec.id === selectedId;
               return (
@@ -468,7 +562,7 @@ export const FamilyCassettesModal: React.FC<FamilyCassettesModalProps> = ({
                     stopPlayback();
                     setSelectedId(rec.id);
                     if (unlocked && !muted) {
-                      playRecordDirect(rec);
+                      playRecordDirect(rawRec);
                     }
                   }}
                   className={`flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left text-xs font-medium transition-colors ${
@@ -493,7 +587,9 @@ export const FamilyCassettesModal: React.FC<FamilyCassettesModalProps> = ({
                     <Cpu className="h-4 w-4 shrink-0 text-[#fb7185]" />
                   )}
                   <div className="min-w-0 flex-1">
-                    <div className="truncate">{unlocked ? rec.title : 'Kilitli Kaset / Kayıt'}</div>
+                    <div className="truncate">
+                      {unlocked ? rec.title : tx('Kilitli Kaset / Kayıt', 'Locked Tape / Log', lang)}
+                    </div>
                     <div className="truncate text-[10px] opacity-70">
                       {unlocked ? rec.author : rec.locationHint}
                     </div>
@@ -538,15 +634,31 @@ export const FamilyCassettesModal: React.FC<FamilyCassettesModalProps> = ({
                     <div className="min-w-0">
                       <div className="truncate text-xs font-semibold text-[#a7f3d0]">
                         {muted
-                          ? 'Ses Kapalı — Dinlemek için sağ üstten sesi aç'
+                          ? tx(
+                              'Ses Kapalı — Dinlemek için sağ üstten sesi aç',
+                              'Muted — Enable sound at top right to listen',
+                              lang
+                            )
                           : isPlaying
                             ? activeRecord.category === 'alien'
-                              ? 'Xeno-Ses Frekansı & Sesli Kayıt Çalıyor...'
-                              : 'Kaset Bandı & Sesli Anlatım Oynatılıyor...'
-                            : 'Kaset Çalar Hazır'}
+                              ? tx(
+                                  'Xeno-Ses Frekansı & Sesli Kayıt Çalıyor...',
+                                  'Playing Xeno-Frequency & Voice Log...',
+                                  lang
+                                )
+                              : tx(
+                                  'Kaset Bandı & Sesli Anlatım Oynatılıyor...',
+                                  'Playing Cassette Tape & Voice Narration...',
+                                  lang
+                                )
+                            : tx('Kaset Çalar Hazır', 'Cassette Player Ready', lang)}
                       </div>
                       <div className="truncate text-[11px] text-[#7aa29b]">
-                        Kırılmış evden kurtarılan orijinal ses bandı
+                        {tx(
+                          'Kırılmış evden kurtarılan orijinal ses bandı',
+                          'Original audio tape recovered from ruined house',
+                          lang
+                        )}
                       </div>
                     </div>
                   </div>
@@ -554,7 +666,7 @@ export const FamilyCassettesModal: React.FC<FamilyCassettesModalProps> = ({
                   <button
                     type="button"
                     disabled={muted}
-                    onClick={() => (isPlaying ? stopPlayback() : playRecordDirect(activeRecord))}
+                    onClick={() => (isPlaying ? stopPlayback() : playRecordDirect(rawActiveRecord))}
                     className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors ${
                       muted
                         ? 'cursor-not-allowed bg-[#1e293b] text-[#64748b]'
@@ -564,7 +676,9 @@ export const FamilyCassettesModal: React.FC<FamilyCassettesModalProps> = ({
                     }`}
                   >
                     {isPlaying ? <Square className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                    <span>{isPlaying ? 'Durdur' : 'Kaydı Dinle'}</span>
+                    <span>
+                      {isPlaying ? tx('Durdur', 'Stop', lang) : tx('Kaydı Dinle', 'Play Tape', lang)}
+                    </span>
                   </button>
                 </div>
               </>
@@ -573,13 +687,28 @@ export const FamilyCassettesModal: React.FC<FamilyCassettesModalProps> = ({
                 <div className="flex h-14 w-14 items-center justify-center rounded-full border border-[#334155] bg-[#111c1d] text-[#64748b]">
                   <Lock className="h-6 w-6" />
                 </div>
-                <h3 className="mt-4 text-base font-bold text-[#e2e8f0]">Bu Kayıt Henüz Bulunmadı</h3>
+                <h3 className="mt-4 text-base font-bold text-[#e2e8f0]">
+                  {tx('Bu Kayıt Henüz Bulunmadı', 'This Recording Has Not Been Found Yet', lang)}
+                </h3>
                 <p className="mt-2 max-w-md text-xs leading-relaxed text-[#94a3b8]">
-                  Dünyadaki <strong className="text-[#34d399]">kırılmış evlerin</strong> ve yıkık harabelerin içine gir. Yeşil ışıklı dönen kaset çalarları{' '}
-                  <strong className="text-[#fbbf24]">[E]</strong> tuşuyla aldığında bu kayıt açılacak ve sesli olarak dinlenebilecektir.
+                  {lang === 'en' ? (
+                    <>
+                      Enter the <strong className="text-[#34d399]">ruined houses</strong> and shattered buildings in the world. Collect the glowing green cassette players with{' '}
+                      <strong className="text-[#fbbf24]">[E]</strong> to unlock and listen to this recording.
+                    </>
+                  ) : (
+                    <>
+                      Dünyadaki <strong className="text-[#34d399]">kırılmış evlerin</strong> ve yıkık harabelerin içine gir. Yeşil ışıklı dönen kaset çalarları{' '}
+                      <strong className="text-[#fbbf24]">[E]</strong> tuşuyla aldığında bu kayıt açılacak ve sesli olarak dinlenebilecektir.
+                    </>
+                  )}
                 </p>
                 <div className="mt-4 rounded-lg border border-[#223533] bg-[#0d191a] px-3.5 py-2 text-[11px] text-[#7aa29b]">
-                  İpucu: Başlangıç noktası yakınındaki kırık evden (<code className="text-[#a7f3d0]">x 18 · z 14</code>) ilk kaseti alabilirsin.
+                  {tx(
+                    'İpucu: Başlangıç noktası yakınındaki kırık evden (x 18 · z 14) ilk kaseti alabilirsin.',
+                    'Tip: You can find the first tape inside the ruined house near spawn (x 18 · z 14).',
+                    lang
+                  )}
                 </div>
               </div>
             )}
@@ -596,7 +725,7 @@ export const FamilyCassettesModal: React.FC<FamilyCassettesModalProps> = ({
             }}
             className="rounded-lg border border-[#34d399]/55 bg-[#0d3328] px-5 py-2 text-sm font-semibold text-[#a7f3d0] hover:bg-[#114235]"
           >
-            Kapat & Oyuna Dön
+            {tx('Kapat & Oyuna Dön', 'Close & Return to Game', lang)}
           </button>
         </div>
       </div>

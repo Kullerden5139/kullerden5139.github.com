@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { showRewarded } from '../ads/adService';
 import { PSYCH_DIAL_ANSWER, SYMBOLS } from '../game/floors';
+import { tx, useAppLang } from '../game/i18n';
 import type { SoundEffectKind } from '../game/audio';
 import type { ActivePuzzle } from '../game/types';
 import { AdPlayerModal } from './AdPlayerModal';
@@ -12,13 +12,14 @@ interface PuzzleModalProps {
   onSound: (type: SoundEffectKind, pitch?: number) => void;
 }
 
+const SYMBOLS_EN = ['Triangle', 'Circle', 'Square', 'Diamond', 'Star', 'Plus'] as const;
 const LAB_SYNTHESIS_TARGETS = [3, 2, 4, 1] as const;
 const LAB_SYNTHESIS_START = [1, 3, 1, 2] as const;
 const LAB_TUBES = [
-  { name: 'Kan pH', code: 'A1', color: '#22d3ee', barCls: 'bg-cyan-400', link: 'Etkiler: #1 + #2' },
-  { name: 'Kriyo Soğutma', code: 'B2', color: '#38bdf8', barCls: 'bg-sky-400', link: 'Etkiler: #2 + #3' },
-  { name: 'Serum Dozu', code: 'C3', color: '#34d399', barCls: 'bg-emerald-400', link: 'Etkiler: #3 + #4' },
-  { name: 'Santrifüj', code: 'D4', color: '#a78bfa', barCls: 'bg-violet-400', link: 'Yalnızca #4' },
+  { name: 'Kan pH', enName: 'Blood pH', code: 'A1', color: '#22d3ee', barCls: 'bg-cyan-400', link: 'Etkiler: #1 + #2', enLink: 'Affects: #1 + #2' },
+  { name: 'Kriyo Soğutma', enName: 'Cryo Cooling', code: 'B2', color: '#38bdf8', barCls: 'bg-sky-400', link: 'Etkiler: #2 + #3', enLink: 'Affects: #2 + #3' },
+  { name: 'Serum Dozu', enName: 'Serum Dose', code: 'C3', color: '#34d399', barCls: 'bg-emerald-400', link: 'Etkiler: #3 + #4', enLink: 'Affects: #3 + #4' },
+  { name: 'Santrifüj', enName: 'Centrifuge', code: 'D4', color: '#a78bfa', barCls: 'bg-violet-400', link: 'Yalnızca #4', enLink: 'Only #4' },
 ] as const;
 
 type PipeType = 'I' | 'L' | 'T';
@@ -631,24 +632,26 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
   onClose,
   onSound,
 }) => {
+  const [lang] = useAppLang();
+  const symbolNames = lang === 'en' ? SYMBOLS_EN : SYMBOLS;
   const variant = puzzle.variant ?? 0;
   const psychTarget = puzzle.expectedDial ?? PSYCH_DIAL_ANSWER;
   const [statusMsg, setStatusMsg] = useState('');
   const [hintText, setHintText] = useState('');
   const [solvedAnim, setSolvedAnim] = useState(false);
-  const [adBusy, setAdBusy] = useState(false);
+  const [adBusy] = useState(false);
   const [adWatchedCount, setAdWatchedCount] = useState<number>(0);
   const [showAdPlayer, setShowAdPlayer] = useState(false);
 
   const triggerSuccess = useCallback(
-    (msg = 'Mekanizma kilitlendi!') => {
+    (msg?: string) => {
       setSolvedAnim(true);
-      setStatusMsg(msg);
+      setStatusMsg(msg ?? tx('Mekanizma kilitlendi!', 'Mechanism unlocked!', lang));
       setTimeout(() => {
         onSolve();
       }, 550);
     },
-    [onSolve]
+    [lang, onSolve]
   );
 
   // 1. Keypad state
@@ -771,7 +774,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
     setPipeGrid(next);
     onSound('pipe', 310 + next[idx].rot * 75);
     if (computePipeFlow(next, pipeSize).solved) {
-      triggerSuccess('Boru hattı basınçla bağlandı!');
+      triggerSuccess(tx('Boru hattı basınçla bağlandı!', 'Pipe network pressurized and connected!', lang));
     }
   };
 
@@ -785,10 +788,16 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
     }
     if (d === 'OK') {
       if (digits === puzzle.expectedCode) {
-        triggerSuccess('Mekanik şifre doğrulandı!');
+        triggerSuccess(tx('Mekanik şifre doğrulandı!', 'Mechanical passcode verified!', lang));
       } else {
         onSound('fail');
-        setStatusMsg('Hatalı şifre! Notları ve duvar plakalarını kontrol et.');
+        setStatusMsg(
+          tx(
+            'Hatalı şifre! Notları ve duvar plakalarını kontrol et.',
+            'Wrong code! Check your notes and wall plaques.',
+            lang
+          )
+        );
         setDigits('');
       }
       return;
@@ -798,7 +807,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
       setDigits(next);
       onSound('digit', 520 + Number(d) * 28);
       if (next.length === expectedLen && next === puzzle.expectedCode) {
-        triggerSuccess('Mekanik şifre doğrulandı!');
+        triggerSuccess(tx('Mekanik şifre doğrulandı!', 'Mechanical passcode verified!', lang));
       }
     }
   };
@@ -817,7 +826,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
     setDialValues(next);
     onSound('gear', 380 + idx * 75);
     if (puzzle.kind === 'coupled_gears' && next.every((v) => v === 3)) {
-      triggerSuccess('Tüm pirinç çarklar Elmas konumunda kilitlendi!');
+      triggerSuccess(tx('Tüm pirinç çarklar Elmas konumunda kilitlendi!', 'All brass gears locked on Diamond!', lang));
     }
   };
 
@@ -832,7 +841,13 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
     setStatusMsg('');
     onSound('gear', 350 + idx * 65);
     if (next.every((v) => v === 0)) {
-      triggerSuccess('Tüm eşmerkezli şifre halkaları üst çentikte hizalandı!');
+      triggerSuccess(
+        tx(
+          'Tüm eşmerkezli şifre halkaları üst çentikte hizalandı!',
+          'All concentric cipher rings aligned at the top notch!',
+          lang
+        )
+      );
     }
   };
 
@@ -851,7 +866,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
     onSound('click', nextMirror ? 540 : 320);
 
     if (traceLaserBeam(laserBoard, nextMap).solved) {
-      triggerSuccess('Tüm lazer sensörleri prizmalarla enerjilendi!');
+      triggerSuccess(tx('Tüm lazer sensörleri prizmalarla enerjilendi!', 'All laser sensors energized via prisms!', lang));
     }
   };
 
@@ -877,7 +892,13 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
     setStatusMsg('');
     onSound('pipe', 420 + (r * matrixSize + c) * 14);
     if (next.every((row) => row.every(Boolean))) {
-      triggerSuccess('Sığınak güç matrisindeki tüm şalterler yeşile geçti!');
+      triggerSuccess(
+        tx(
+          'Sığınak güç matrisindeki tüm şalterler yeşile geçti!',
+          'All switches in the bunker power matrix turned green!',
+          lang
+        )
+      );
     }
   };
 
@@ -898,7 +919,13 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
       else if (next[i] === 'right') rightTotal += w;
     });
     if (balanceSpec.leftFixed + leftExtra === rightTotal) {
-      triggerSuccess(`Pirinç terazi ${rightTotal} kg’da tam dengeye oturdu!`);
+      triggerSuccess(
+        tx(
+          `Pirinç terazi ${rightTotal} kg’da tam dengeye oturdu!`,
+          `Brass balance scale leveled perfectly at ${rightTotal} kg!`,
+          lang
+        )
+      );
     }
   };
 
@@ -915,16 +942,28 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
     onSound('pipe', 390 + idx * 55 + next[idx] * 25);
 
     if (next.every((v, i) => v === LAB_SYNTHESIS_TARGETS[i])) {
-      triggerSuccess('5139 Biyo-Serum başarıyla sentezlendi! Laboratuvar kasası ve Kat 11 erişimi açıldı.');
+      triggerSuccess(
+        tx(
+          '5139 Biyo-Serum başarıyla sentezlendi! Laboratuvar kasası ve Kat 11 erişimi açıldı.',
+          '5139 Bio-Serum synthesized! Lab vault and Floor 11 access unlocked.',
+          lang
+        )
+      );
     }
   };
 
   const handleDialConfirm = () => {
     if (dialValues.every((v, i) => v === psychTarget[i])) {
-      triggerSuccess('Saat çarkı kilidi açıldı!');
+      triggerSuccess(tx('Saat çarkı kilidi açıldı!', 'Clockwork gear lock opened!', lang));
     } else {
       onSound('fail');
-      setStatusMsg('Semboller uymadı. Oda 501’deki duvar resmini SONDAN BAŞA oku.');
+      setStatusMsg(
+        tx(
+          'Semboller uymadı. Oda 501’deki duvar resmini SONDAN BAŞA oku.',
+          'Symbols don’t match. Read the Room 501 mural IN REVERSE.',
+          lang
+        )
+      );
     }
   };
 
@@ -943,7 +982,13 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
     }
     if (target === -1) {
       onSound('fail');
-      setStatusMsg('Bu ok yalnızca boş yuvaya kayabilir veya tek bir karşı okun üzerinden atlayabilir.');
+      setStatusMsg(
+        tx(
+          'Bu ok yalnızca boş yuvaya kayabilir veya tek bir karşı okun üzerinden atlayabilir.',
+          'This arrow can only slide into an empty slot or jump over one opposite arrow.',
+          lang
+        )
+      );
       return;
     }
     setStatusMsg('');
@@ -960,7 +1005,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
       next.slice(arrowCountEach + 1).every((x) => x === 'R');
     if (solved) {
       setSuggestedArrow(null);
-      triggerSuccess('Tüm pirinç oklar karşı tarafta kilitlendi!');
+      triggerSuccess(tx('Tüm pirinç oklar karşı tarafta kilitlendi!', 'All brass arrows locked on the opposite side!', lang));
       return;
     }
 
@@ -968,9 +1013,22 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
       const nextOpt = solveOptimalArrowMove(next, arrowCountEach);
       setSuggestedArrow(nextOpt);
       if (nextOpt !== null) {
-        setHintText(`${nextOpt + 1}. yuvadaki "${next[nextOpt] === 'R' ? '▶' : '◀'}" okuna tıkla`);
+        const arrowSym = next[nextOpt] === 'R' ? '▶' : '◀';
+        setHintText(
+          tx(
+            `${nextOpt + 1}. yuvadaki "${arrowSym}" okuna tıkla`,
+            `Click the "${arrowSym}" arrow in slot #${nextOpt + 1}`,
+            lang
+          )
+        );
       } else {
-        setHintText('Tıkandın! Lütfen "Baştan Başla" butonuna bas.');
+        setHintText(
+          tx(
+            'Tıkandın! Lütfen "Baştan Başla" butonuna bas.',
+            'Dead end! Press the "Restart" button.',
+            lang
+          )
+        );
       }
     }
   };
@@ -1023,10 +1081,10 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
       onSound('gear', b.target ? 540 : 340 + selectedBolt * 22);
 
       if (selectedBolt === 0 && finalPos === 4) {
-        triggerSuccess('Ana kızıl sürgü çıkış kanalına oturdu!');
+        triggerSuccess(tx('Ana kızıl sürgü çıkış kanalına oturdu!', 'Main crimson bolt slid into the exit chute!', lang));
       }
     },
-    [solvedAnim, boltTemplate, selectedBolt, boltPositions, boltGrid, onSound, triggerSuccess]
+    [solvedAnim, boltTemplate, selectedBolt, boltPositions, boltGrid, onSound, triggerSuccess, lang]
   );
 
   const handleBoltCellClick = (r: number, c: number) => {
@@ -1070,7 +1128,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
 
       if (!moved) {
         onSound('fail');
-        setStatusMsg('O yöne giden açık devre hücresi kalmadı.');
+        setStatusMsg(tx('O yöne giden açık devre hücresi kalmadı.', 'No open circuit cells left in that direction.', lang));
         return;
       }
 
@@ -1081,10 +1139,10 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
       onSound('pipe', 420 + nextLit.size * 22);
 
       if (nextLit.size === circuitOpenTotal) {
-        triggerSuccess('Tüm devre kanalları enerjiyle doldu!');
+        triggerSuccess(tx('Tüm devre kanalları enerjiyle doldu!', 'All circuit channels fully energized!', lang));
       }
     },
-    [solvedAnim, sparkPos, litCells, circuitSpec, circuitWallSet, circuitOpenTotal, onSound, triggerSuccess]
+    [solvedAnim, sparkPos, litCells, circuitSpec, circuitWallSet, circuitOpenTotal, onSound, triggerSuccess, lang]
   );
 
   const handleTankClick = (idx: number) => {
@@ -1092,11 +1150,17 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
     if (selectedTank === null) {
       if (tanks[idx] === 0) {
         onSound('fail');
-        setStatusMsg('Boş kazandan sıvı aktarılamaz.');
+        setStatusMsg(tx('Boş kazandan sıvı aktarılamaz.', 'Cannot pour from an empty tank.', lang));
         return;
       }
       setSelectedTank(idx);
-      setStatusMsg(`Kazan ${idx + 1} seçildi — aktarmak istediğin hedef kazana tıkla.`);
+      setStatusMsg(
+        tx(
+          `Kazan ${idx + 1} seçildi — aktarmak istediğin hedef kazana tıkla.`,
+          `Tank ${idx + 1} selected — click the target tank to pour into.`,
+          lang
+        )
+      );
       onSound('click', 480);
       return;
     }
@@ -1111,7 +1175,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
     const space = cap - tanks[idx];
     if (space <= 0 || tanks[selectedTank] <= 0) {
       onSound('fail');
-      setStatusMsg('Hedef kazan tamamen dolu.');
+      setStatusMsg(tx('Hedef kazan tamamen dolu.', 'Target tank is completely full.', lang));
       setSelectedTank(null);
       return;
     }
@@ -1128,7 +1192,13 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
     onSound('pipe', 360 + pour * 45);
 
     if (next[0] === tankSpec.target[0] && next[1] === tankSpec.target[1]) {
-      triggerSuccess(`Kazan basıncı ${tankSpec.target[0]}L + ${tankSpec.target[1]}L olarak dengelendi!`);
+      triggerSuccess(
+        tx(
+          `Kazan basıncı ${tankSpec.target[0]}L + ${tankSpec.target[1]}L olarak dengelendi!`,
+          `Boiler pressure balanced at ${tankSpec.target[0]}L + ${tankSpec.target[1]}L!`,
+          lang
+        )
+      );
     }
   };
 
@@ -1189,9 +1259,15 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
 
         <div className="mb-4 border-b border-[#3a2a19] pb-3 pl-2 pr-2">
           <div className="font-mono-num flex items-center gap-2 text-xs text-[#d49a4c]">
-            <span>Mekanik Kilit Paneli</span>
+            <span>{tx('Mekanik Kilit Paneli', 'Mechanical Lock Panel', lang)}</span>
             <span aria-hidden="true">·</span>
-            <span>{variant >= 2 ? 'Usta Seviye' : variant === 1 ? 'Zor Seviye' : 'Standart'}</span>
+            <span>
+              {variant >= 2
+                ? tx('Usta Seviye', 'Master Tier', lang)
+                : variant === 1
+                ? tx('Zor Seviye', 'Hard Tier', lang)
+                : tx('Standart', 'Standard', lang)}
+            </span>
           </div>
           <h2 className="font-display mt-1 text-xl font-semibold tracking-wide text-[#fde68a] sm:text-2xl">
             {puzzle.title}
@@ -1205,9 +1281,9 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
           {isPipeFlow && (
             <div className="flex flex-col items-center gap-3">
               <div className="flex w-full items-center justify-between px-1 font-mono-num text-xs text-[#d49a4c]">
-                <span className="text-[#6ee7b7]">Giriş (Sol Üst) ➔</span>
+                <span className="text-[#6ee7b7]">{tx('Giriş (Sol Üst) ➔', 'Inlet (Top Left) ➔', lang)}</span>
                 <span className={pipeState.solved ? 'text-[#a7f3d0]' : 'text-[#d49a4c]'}>
-                  ➔ Çıkış (Sağ Alt)
+                  {tx('➔ Çıkış (Sağ Alt)', '➔ Outlet (Bottom Right)', lang)}
                 </span>
               </div>
               <div
@@ -1242,9 +1318,11 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                   onClick={() => setPipeGrid(generatePipeBoard(pipeSize))}
                   className="rounded-md border border-[#614426] bg-[#211810] px-3 py-1.5 text-xs text-[#d6b88d] hover:text-white"
                 >
-                  Yeni Boru Düzeni
+                  {tx('Yeni Boru Düzeni', 'New Pipe Layout', lang)}
                 </button>
-                <span className="text-xs text-[#a8957e]">Borulara tıklayıp 90° döndür</span>
+                <span className="text-xs text-[#a8957e]">
+                  {tx('Borulara tıklayıp 90° döndür', 'Click pipes to rotate 90°', lang)}
+                </span>
               </div>
             </div>
           )}
@@ -1277,7 +1355,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                         </div>
                       </div>
                       <span className="font-mono-num text-[11px] font-semibold text-[#e6d1b3]">
-                        {SYMBOLS[symIdx]}
+                        {symbolNames[symIdx]}
                       </span>
                     </button>
                   );
@@ -1289,15 +1367,27 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                   onClick={handleDialConfirm}
                   className="rounded-lg border-2 border-[#d49a4c] bg-[#452811] px-6 py-2 text-sm font-semibold text-[#fef3c7] hover:bg-[#5e3617]"
                 >
-                  Çarkları Kilitle
+                  {tx('Çarkları Kilitle', 'Lock Gears', lang)}
                 </button>
               ) : (
                 <p className="max-w-md text-center text-xs text-[#c7b296]">
                   {gearCount === 6
-                    ? 'Altılı usta çark mekanizması: Bir çarkı çevirmek iki yanındaki çarkı da (+1) döndürür. Hedef: Altısı da Elmas.'
+                    ? tx(
+                        'Altılı usta çark mekanizması: Bir çarkı çevirmek iki yanındaki çarkı da (+1) döndürür. Hedef: Altısı da Elmas.',
+                        '6-gear master mechanism: Turning a gear also turns both neighbors (+1). Goal: All 6 set to Diamond.',
+                        lang
+                      )
                     : gearCount === 5
-                    ? 'Beşli kenetli mekanizma: Bir çarkı çevirmek hem solundaki hem sağındaki çarkı (+1) döndürür. Hedef: Beşi de Elmas.'
-                    : 'Çarklar birbirine kenetli: Bir çarkı döndürmek sağındaki çarkı da (+1) çevirir. Hedef: Dördü de Elmas.'}
+                    ? tx(
+                        'Beşli kenetli mekanizma: Bir çarkı çevirmek hem solundaki hem sağındaki çarkı (+1) döndürür. Hedef: Beşi de Elmas.',
+                        '5-gear coupled mechanism: Turning a gear turns both its left and right neighbors (+1). Goal: All 5 set to Diamond.',
+                        lang
+                      )
+                    : tx(
+                        'Çarklar birbirine kenetli: Bir çarkı döndürmek sağındaki çarkı da (+1) çevirir. Hedef: Dördü de Elmas.',
+                        'Gears are coupled: Turning a gear also turns the next gear (+1). Goal: All 4 set to Diamond.',
+                        lang
+                      )}
                 </p>
               )}
             </div>
@@ -1307,8 +1397,8 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
           {puzzle.kind === 'arrow_swap' && (
             <div className="flex w-full flex-col items-center gap-4">
               <div className="flex w-full items-center justify-between px-2 font-mono-num text-xs text-[#b5976d]">
-                <span>Hedef: Tüm ◀ solda · Tüm ▶ sağda</span>
-                <span>Hamle: {arrowHistory.length}</span>
+                <span>{tx('Hedef: Tüm ◀ solda · Tüm ▶ sağda', 'Goal: All ◀ left · All ▶ right', lang)}</span>
+                <span>{tx('Hamle:', 'Moves:', lang)} {arrowHistory.length}</span>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-1.5 rounded-lg border-2 border-[#5c4024] bg-[#0e0b08] p-3">
                 {arrowSlots.map((slot, idx) => {
@@ -1352,14 +1442,21 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                       const nextOpt = solveOptimalArrowMove(prev, arrowCountEach);
                       setSuggestedArrow(nextOpt);
                       if (nextOpt !== null) {
-                        setHintText(`${nextOpt + 1}. yuvadaki "${prev[nextOpt] === 'R' ? '▶' : '◀'}" okuna tıkla`);
+                        const arrowSym = prev[nextOpt] === 'R' ? '▶' : '◀';
+                        setHintText(
+                          tx(
+                            `${nextOpt + 1}. yuvadaki "${arrowSym}" okuna tıkla`,
+                            `Click the "${arrowSym}" arrow in slot #${nextOpt + 1}`,
+                            lang
+                          )
+                        );
                       }
                     }
                     onSound('click', 340);
                   }}
                   className="rounded-md border border-[#614426] bg-[#211810] px-4 py-1.5 text-xs text-[#d6b88d] hover:text-white disabled:opacity-40"
                 >
-                  Geri Al
+                  {tx('Geri Al', 'Undo', lang)}
                 </button>
                 <button
                   type="button"
@@ -1373,7 +1470,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                   }}
                   className="rounded-md border border-[#614426] bg-[#211810] px-4 py-1.5 text-xs text-[#d6b88d] hover:text-white"
                 >
-                  Baştan Başla
+                  {tx('Baştan Başla', 'Restart', lang)}
                 </button>
               </div>
             </div>
@@ -1383,8 +1480,8 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
           {puzzle.kind === 'sliding_bolt' && (
             <div className="flex flex-col items-center gap-3">
               <div className="flex w-full items-center justify-between px-1 font-mono-num text-xs text-[#c7b296]">
-                <span>Kızıl Sürgüyü Sağ Çıkışa Kaydır</span>
-                <span>Hamle: {boltHistory.length}</span>
+                <span>{tx('Kızıl Sürgüyü Sağ Çıkışa Kaydır', 'Slide Crimson Bolt to Right Exit', lang)}</span>
+                <span>{tx('Hamle:', 'Moves:', lang)} {boltHistory.length}</span>
               </div>
 
               <div className="relative rounded-lg border-2 border-[#6e4c28] bg-[#0e0b08] p-2">
@@ -1446,14 +1543,14 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                       onClick={() => moveSelectedBolt(-1)}
                       className="rounded-md border border-[#d49a4c] bg-[#2c1e12] px-4 py-2 text-xs font-semibold text-[#fde68a] hover:bg-[#452c18]"
                     >
-                      ◀ Sola Kaydır
+                      {tx('◀ Sola Kaydır', '◀ Slide Left', lang)}
                     </button>
                     <button
                       type="button"
                       onClick={() => moveSelectedBolt(1)}
                       className="rounded-md border border-[#d49a4c] bg-[#2c1e12] px-4 py-2 text-xs font-semibold text-[#fde68a] hover:bg-[#452c18]"
                     >
-                      Sağa Kaydır ▶
+                      {tx('Sağa Kaydır ▶', 'Slide Right ▶', lang)}
                     </button>
                   </>
                 ) : (
@@ -1463,14 +1560,14 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                       onClick={() => moveSelectedBolt(-1)}
                       className="rounded-md border border-[#5eead4] bg-[#102e2b] px-4 py-2 text-xs font-semibold text-[#99f6e4] hover:bg-[#17423e]"
                     >
-                      ▲ Yukarı Kaydır
+                      {tx('▲ Yukarı Kaydır', '▲ Slide Up', lang)}
                     </button>
                     <button
                       type="button"
                       onClick={() => moveSelectedBolt(1)}
                       className="rounded-md border border-[#5eead4] bg-[#102e2b] px-4 py-2 text-xs font-semibold text-[#99f6e4] hover:bg-[#17423e]"
                     >
-                      Aşağı Kaydır ▼
+                      {tx('Aşağı Kaydır ▼', 'Slide Down ▼', lang)}
                     </button>
                   </>
                 )}
@@ -1486,7 +1583,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                   }}
                   className="rounded-md border border-[#614426] bg-[#211810] px-3 py-2 text-xs text-[#d6b88d] hover:text-white disabled:opacity-40"
                 >
-                  Geri Al
+                  {tx('Geri Al', 'Undo', lang)}
                 </button>
                 <button
                   type="button"
@@ -1499,11 +1596,15 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                   }}
                   className="rounded-md border border-[#614426] bg-[#211810] px-3 py-2 text-xs text-[#d6b88d] hover:text-white"
                 >
-                  Sıfırla
+                  {tx('Sıfırla', 'Reset', lang)}
                 </button>
               </div>
               <span className="text-xs text-[#a8957e]">
-                Parçaya tıkla ve boş hücreye ya da ok düğmelerine bas (Yön tuşları da çalışır)
+                {tx(
+                  'Parçaya tıkla ve boş hücreye ya da ok düğmelerine bas (Yön tuşları da çalışır)',
+                  'Click a piece and press an empty cell or arrow buttons (Keyboard arrows work too)',
+                  lang
+                )}
               </span>
             </div>
           )}
@@ -1512,8 +1613,8 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
           {puzzle.kind === 'circuit_slide' && (
             <div className="flex flex-col items-center gap-3">
               <div className="flex w-full items-center justify-between px-1 font-mono-num text-xs text-[#a7f3d0]">
-                <span>Aydınlatılan: {litCells.size} / {circuitOpenTotal}</span>
-                <span className="text-[#c7b296]">Hamle: {circuitHistory.length}</span>
+                <span>{tx('Aydınlatılan:', 'Lit:', lang)} {litCells.size} / {circuitOpenTotal}</span>
+                <span className="text-[#c7b296]">{tx('Hamle:', 'Moves:', lang)} {circuitHistory.length}</span>
               </div>
 
               <div className="grid grid-cols-5 gap-1.5 rounded-lg border-2 border-[#5c4024] bg-[#0e0b08] p-2.5">
@@ -1557,28 +1658,28 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                   onClick={() => slideCircuit(-1, 0)}
                   className="rounded-md border border-[#d49a4c] bg-[#2c1e12] px-3.5 py-2 text-xs font-semibold text-[#fde68a] hover:bg-[#452c18]"
                 >
-                  ▲ Yukarı
+                  {tx('▲ Yukarı', '▲ Up', lang)}
                 </button>
                 <button
                   type="button"
                   onClick={() => slideCircuit(1, 0)}
                   className="rounded-md border border-[#d49a4c] bg-[#2c1e12] px-3.5 py-2 text-xs font-semibold text-[#fde68a] hover:bg-[#452c18]"
                 >
-                  ▼ Aşağı
+                  {tx('▼ Aşağı', '▼ Down', lang)}
                 </button>
                 <button
                   type="button"
                   onClick={() => slideCircuit(0, -1)}
                   className="rounded-md border border-[#d49a4c] bg-[#2c1e12] px-3.5 py-2 text-xs font-semibold text-[#fde68a] hover:bg-[#452c18]"
                 >
-                  ◀ Sol
+                  {tx('◀ Sol', '◀ Left', lang)}
                 </button>
                 <button
                   type="button"
                   onClick={() => slideCircuit(0, 1)}
                   className="rounded-md border border-[#d49a4c] bg-[#2c1e12] px-3.5 py-2 text-xs font-semibold text-[#fde68a] hover:bg-[#452c18]"
                 >
-                  ▶ Sağ
+                  {tx('▶ Sağ', '▶ Right', lang)}
                 </button>
                 <button
                   type="button"
@@ -1593,7 +1694,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                   }}
                   className="rounded-md border border-[#614426] bg-[#211810] px-3 py-2 text-xs text-[#d6b88d] hover:text-white disabled:opacity-40"
                 >
-                  Geri Al
+                  {tx('Geri Al', 'Undo', lang)}
                 </button>
                 <button
                   type="button"
@@ -1606,11 +1707,15 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                   }}
                   className="rounded-md border border-[#614426] bg-[#211810] px-3 py-2 text-xs text-[#d6b88d] hover:text-white"
                 >
-                  Sıfırla
+                  {tx('Sıfırla', 'Reset', lang)}
                 </button>
               </div>
               <span className="text-xs text-[#a8957e]">
-                Kıvılcım duvara veya yanmış hücreye çarpana kadar kayar — her kareyi yak
+                {tx(
+                  'Kıvılcım duvara veya yanmış hücreye çarpana kadar kayar — her kareyi yak',
+                  'The spark slides until hitting a wall or lit cell — light every square',
+                  lang
+                )}
               </span>
             </div>
           )}
@@ -1620,9 +1725,13 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
             <div className="flex w-full flex-col items-center gap-4">
               <div className="flex w-full items-center justify-between px-2 font-mono-num text-xs text-[#fde68a]">
                 <span>
-                  Hedef: Kazan 1 = {tankSpec.target[0]} L · Kazan 2 = {tankSpec.target[1]} L
+                  {tx(
+                    `Hedef: Kazan 1 = ${tankSpec.target[0]} L · Kazan 2 = ${tankSpec.target[1]} L`,
+                    `Goal: Tank 1 = ${tankSpec.target[0]} L · Tank 2 = ${tankSpec.target[1]} L`,
+                    lang
+                  )}
                 </span>
-                <span className="text-[#c7b296]">Hamle: {tankHistory.length}</span>
+                <span className="text-[#c7b296]">{tx('Hamle:', 'Moves:', lang)} {tankHistory.length}</span>
               </div>
 
               <div className="grid grid-cols-3 gap-4 rounded-lg border-2 border-[#5c4024] bg-[#0e0b08] px-6 py-4">
@@ -1645,7 +1754,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                       }`}
                     >
                       <span className="font-mono-num text-xs font-semibold text-[#d6c7b2]">
-                        Kazan {idx + 1}
+                        {tx(`Kazan ${idx + 1}`, `Tank ${idx + 1}`, lang)}
                       </span>
                       <div className="relative flex h-36 w-14 flex-col justify-end overflow-hidden rounded border-2 border-[#8c6233] bg-[#0b0907]">
                         <div
@@ -1659,7 +1768,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                         </span>
                       </div>
                       <span className="font-mono-num text-xs text-[#b5976d]">
-                        Kapasite: {cap} L
+                        {tx(`Kapasite: ${cap} L`, `Capacity: ${cap} L`, lang)}
                       </span>
                     </button>
                   );
@@ -1680,7 +1789,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                   }}
                   className="rounded-md border border-[#614426] bg-[#211810] px-4 py-1.5 text-xs text-[#d6b88d] hover:text-white disabled:opacity-40"
                 >
-                  Geri Al
+                  {tx('Geri Al', 'Undo', lang)}
                 </button>
                 <button
                   type="button"
@@ -1693,11 +1802,15 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                   }}
                   className="rounded-md border border-[#614426] bg-[#211810] px-4 py-1.5 text-xs text-[#d6b88d] hover:text-white"
                 >
-                  Baştan Başla
+                  {tx('Baştan Başla', 'Restart', lang)}
                 </button>
               </div>
               <span className="text-xs text-[#a8957e]">
-                Önce dolu kazana, sonra boşaltmak istediğin hedef kazana tıkla
+                {tx(
+                  'Önce dolu kazana, sonra boşaltmak istediğin hedef kazana tıkla',
+                  'Click the source tank first, then click the target tank to pour into',
+                  lang
+                )}
               </span>
             </div>
           )}
@@ -1733,8 +1846,8 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
           {puzzle.kind === 'ring_align' && (
             <div className="flex w-full flex-col items-center gap-3">
               <div className="flex w-full items-center justify-between px-1 font-mono-num text-xs text-[#c7b296]">
-                <span>Halka Çentiklerini Üst Okta (12 Yönü) Birleştir</span>
-                <span>Hamle: {ringHistory.length}</span>
+                <span>{tx('Halka Çentiklerini Üst Okta (12 Yönü) Birleştir', 'Align Ring Notches at Top Pointer (12 O’clock)', lang)}</span>
+                <span>{tx('Hamle:', 'Moves:', lang)} {ringHistory.length}</span>
               </div>
 
               <div className="relative rounded-xl border-2 border-[#5c4024] bg-[#0e0b08] p-3">
@@ -1797,7 +1910,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                           : 'border-[#785129] bg-[#241b13] text-[#fde68a] hover:border-[#fbbf24]'
                       }`}
                     >
-                      Halka {idx + 1} · {val * 45}°
+                      {tx(`Halka ${idx + 1}`, `Ring ${idx + 1}`, lang)} · {val * 45}°
                     </button>
                   );
                 })}
@@ -1815,7 +1928,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                   }}
                   className="rounded-md border border-[#614426] bg-[#211810] px-4 py-1.5 text-xs text-[#d6b88d] hover:text-white disabled:opacity-40"
                 >
-                  Geri Al
+                  {tx('Geri Al', 'Undo', lang)}
                 </button>
                 <button
                   type="button"
@@ -1827,13 +1940,21 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                   }}
                   className="rounded-md border border-[#614426] bg-[#211810] px-4 py-1.5 text-xs text-[#d6b88d] hover:text-white"
                 >
-                  Sıfırla
+                  {tx('Sıfırla', 'Reset', lang)}
                 </button>
               </div>
               <span className="text-center text-xs text-[#a8957e]">
                 {ringCount === 4
-                  ? '4’lü kolay kenetli halka: Bir halkayı çevirmek yalnızca bir sonraki halkayı da +90° döndürür.'
-                  : '3’lü kenetli halka: Bir halkayı çevirmek bir sonraki halkayı da +45° döndürür.'}
+                  ? tx(
+                      '4’lü kolay kenetli halka: Bir halkayı çevirmek yalnızca bir sonraki halkayı da +90° döndürür.',
+                      '4-ring coupled lock: Turning one ring also turns the next ring by +90°.',
+                      lang
+                    )
+                  : tx(
+                      '3’lü kenetli halka: Bir halkayı çevirmek bir sonraki halkayı da +45° döndürür.',
+                      '3-ring coupled lock: Turning one ring also turns the next ring by +45°.',
+                      lang
+                    )}
               </span>
             </div>
           )}
@@ -1843,9 +1964,11 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
             <div className="flex w-full flex-col items-center gap-3">
               <div className="flex w-full items-center justify-between px-1 font-mono-num text-xs text-[#a7f3d0]">
                 <span>
-                  Sensör: {laserTrace.hitCheckpoints.size} / {laserBoard.checkpoints.length}
+                  {tx('Sensör:', 'Sensor:', lang)} {laserTrace.hitCheckpoints.size} / {laserBoard.checkpoints.length}
                 </span>
-                <span className="text-[#c7b296]">Tıklayarak / veya \ Prizma Yerleştir</span>
+                <span className="text-[#c7b296]">
+                  {tx('Tıklayarak / veya \\ Prizma Yerleştir', 'Click to Place / or \\ Prism', lang)}
+                </span>
               </div>
 
               <div className="relative rounded-lg border-2 border-[#5c4024] bg-[#0e0b08] p-2">
@@ -1912,10 +2035,14 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                   }}
                   className="rounded-md border border-[#614426] bg-[#211810] px-4 py-1.5 text-xs text-[#d6b88d] hover:text-white"
                 >
-                  Aynaları Temizle
+                  {tx('Aynaları Temizle', 'Clear Mirrors', lang)}
                 </button>
                 <span className="text-xs text-[#a8957e]">
-                  Işın ➤ girişinden çıkar — tüm ◈ sensörlerini aynı anda vur
+                  {tx(
+                    'Işın ➤ girişinden çıkar — tüm ◈ sensörlerini aynı anda vur',
+                    'Beam starts at ➤ — hit all ◈ sensors simultaneously',
+                    lang
+                  )}
                 </span>
               </div>
             </div>
@@ -1926,9 +2053,9 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
             <div className="flex w-full flex-col items-center gap-3">
               <div className="flex w-full items-center justify-between px-1 font-mono-num text-xs text-[#a7f3d0]">
                 <span>
-                  Aktif Şalter: {matrixGrid.flat().filter(Boolean).length} / {matrixSize * matrixSize}
+                  {tx('Aktif Şalter:', 'Active Switches:', lang)} {matrixGrid.flat().filter(Boolean).length} / {matrixSize * matrixSize}
                 </span>
-                <span className="text-[#c7b296]">Hamle: {matrixHistory.length}</span>
+                <span className="text-[#c7b296]">{tx('Hamle:', 'Moves:', lang)} {matrixHistory.length}</span>
               </div>
 
               <div
@@ -1968,7 +2095,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                   }}
                   className="rounded-md border border-[#614426] bg-[#211810] px-4 py-1.5 text-xs text-[#d6b88d] hover:text-white disabled:opacity-40"
                 >
-                  Geri Al
+                  {tx('Geri Al', 'Undo', lang)}
                 </button>
                 <button
                   type="button"
@@ -1980,11 +2107,15 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                   }}
                   className="rounded-md border border-[#614426] bg-[#211810] px-4 py-1.5 text-xs text-[#d6b88d] hover:text-white"
                 >
-                  Sıfırla
+                  {tx('Sıfırla', 'Reset', lang)}
                 </button>
               </div>
               <span className="text-center text-xs text-[#a8957e]">
-                Her şalter kendisiyle birlikte 4 komşusunu da tersine çevirir — hepsini yeşil (I) yap
+                {tx(
+                  'Her şalter kendisiyle birlikte 4 komşusunu da tersine çevirir — hepsini yeşil (I) yap',
+                  'Each switch toggles itself and its 4 neighbors — turn all green (I)',
+                  lang
+                )}
               </span>
             </div>
           )}
@@ -1993,11 +2124,11 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
           {puzzle.kind === 'balance_scale' && (
             <div className="flex w-full flex-col items-center gap-4">
               <div className="flex w-full items-center justify-between px-2 font-mono-num text-xs text-[#fde68a]">
-                <span>Sol Kefe: {balanceTotals.leftTotal} kg</span>
+                <span>{tx('Sol Kefe:', 'Left Pan:', lang)} {balanceTotals.leftTotal} kg</span>
                 <span className="text-[#c7b296]">
-                  Fark: {Math.abs(balanceTotals.leftTotal - balanceTotals.rightTotal)} kg
+                  {tx('Fark:', 'Diff:', lang)} {Math.abs(balanceTotals.leftTotal - balanceTotals.rightTotal)} kg
                 </span>
-                <span className="text-[#a7f3d0]">Sağ Kefe: {balanceTotals.rightTotal} kg</span>
+                <span className="text-[#a7f3d0]">{tx('Sağ Kefe:', 'Right Pan:', lang)} {balanceTotals.rightTotal} kg</span>
               </div>
 
               {/* Visual Balance Beam */}
@@ -2023,8 +2154,8 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                   })()}
                 </svg>
                 <div className="mt-1 flex w-full justify-between px-3 font-mono-num text-xs">
-                  <span className="text-[#fbbf24]">Sabit Yük: {balanceSpec.leftFixed} kg</span>
-                  <span className="text-[#6ee7b7]">Hedef: İki kefe eşit olmalı</span>
+                  <span className="text-[#fbbf24]">{tx('Sabit Yük:', 'Fixed Load:', lang)} {balanceSpec.leftFixed} kg</span>
+                  <span className="text-[#6ee7b7]">{tx('Hedef: İki kefe eşit olmalı', 'Goal: Both pans must match', lang)}</span>
                 </div>
               </div>
 
@@ -2047,7 +2178,11 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                     >
                       <span className="font-mono-num text-base font-bold">{w} kg</span>
                       <span className="text-[10px] font-medium uppercase tracking-wide">
-                        {zone === 'right' ? 'Sağ Kefe' : zone === 'left' ? 'Sol Kefe' : 'Tezgâh'}
+                        {zone === 'right'
+                          ? tx('Sağ Kefe', 'Right Pan', lang)
+                          : zone === 'left'
+                          ? tx('Sol Kefe', 'Left Pan', lang)
+                          : tx('Tezgâh', 'Bench', lang)}
                       </span>
                     </button>
                   );
@@ -2064,10 +2199,10 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                   }}
                   className="rounded-md border border-[#614426] bg-[#211810] px-4 py-1.5 text-xs text-[#d6b88d] hover:text-white"
                 >
-                  Ağırlıkları Sıfırla
+                  {tx('Ağırlıkları Sıfırla', 'Reset Weights', lang)}
                 </button>
                 <span className="text-xs text-[#a8957e]">
-                  Tıkla: Tezgâh ➔ Sağ Kefe ➔ Sol Kefe
+                  {tx('Tıkla: Tezgâh ➔ Sağ Kefe ➔ Sol Kefe', 'Click: Bench ➔ Right Pan ➔ Left Pan', lang)}
                 </span>
               </div>
             </div>
@@ -2078,13 +2213,13 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
             <div className="flex w-full flex-col items-center gap-4">
               <div className="flex w-full items-center justify-between px-1 font-mono-num text-xs text-[#a5f3fc]">
                 <span>
-                  Kalibre Tüp:{' '}
+                  {tx('Kalibre Tüp:', 'Calibrated:', lang)}{' '}
                   {labLevels.filter((v, i) => v === LAB_SYNTHESIS_TARGETS[i]).length}/4
                 </span>
                 <span className="text-[#86efac]">
-                  Hedef Seviyeler: [{LAB_SYNTHESIS_TARGETS.join(' · ')}]
+                  {tx('Hedef Seviyeler:', 'Targets:', lang)} [{LAB_SYNTHESIS_TARGETS.join(' · ')}]
                 </span>
-                <span>Hamle: {labHistory.length}</span>
+                <span>{tx('Hamle:', 'Moves:', lang)} {labHistory.length}</span>
               </div>
 
               <div className="grid w-full grid-cols-2 gap-3 sm:grid-cols-4">
@@ -2105,7 +2240,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                       }`}
                     >
                       <div className="flex w-full items-center justify-between text-[11px] font-bold">
-                        <span className="text-[#cffafe]">{tube.name}</span>
+                        <span className="text-[#cffafe]">{lang === 'en' ? tube.enName : tube.name}</span>
                         <span className="font-mono-num text-[#67e8f9]">
                           {val}/{target}
                         </span>
@@ -2135,7 +2270,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                       </div>
 
                       <div className="mb-2 text-[10px] font-medium text-[#7dd3fc]">
-                        {tube.link}
+                        {lang === 'en' ? tube.enLink : tube.link}
                       </div>
 
                       <button
@@ -2147,7 +2282,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                             : 'border-[#22d3ee]/60 bg-[#0b2730] text-[#cffafe] hover:bg-[#103845]'
                         }`}
                       >
-                        Valf #{idx + 1} (+1)
+                        {tx(`Valf #${idx + 1} (+1)`, `Valve #${idx + 1} (+1)`, lang)}
                       </button>
                     </div>
                   );
@@ -2168,7 +2303,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                   }}
                   className="rounded-md border border-[#1e3a44] bg-[#0b191f] px-3.5 py-1.5 text-xs text-[#bae6fd] hover:text-white disabled:opacity-40"
                 >
-                  Geri Al
+                  {tx('Geri Al', 'Undo', lang)}
                 </button>
                 <button
                   type="button"
@@ -2180,11 +2315,15 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                   }}
                   className="rounded-md border border-[#1e3a44] bg-[#0b191f] px-3.5 py-1.5 text-xs text-[#bae6fd] hover:text-white"
                 >
-                  Tüpleri Sıfırla
+                  {tx('Tüpleri Sıfırla', 'Reset Tubes', lang)}
                 </button>
               </div>
               <span className="text-center text-xs text-[#94a3b8]">
-                Not: Seviye 4’ten sonra +1 basınca 0’a döner. Soldan sağa dengelemek en hızlı yoldur!
+                {tx(
+                  'Not: Seviye 4’ten sonra +1 basınca 0’a döner. Soldan sağa dengelemek en hızlı yoldur!',
+                  'Note: Pressing +1 at level 4 wraps back to 0. Balancing left to right is fastest!',
+                  lang
+                )}
               </span>
             </div>
           )}
@@ -2213,12 +2352,12 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
               className="rounded-lg border border-[#f59e0b]/60 bg-[#2b1d09] px-3.5 py-2 text-xs font-semibold text-[#fde68a] hover:bg-[#3b280d] disabled:opacity-50 sm:text-sm"
             >
               {adWatchedCount === 0
-                ? '📺 Reklam İzle (1/3) · 1. İpucu & Hamle'
+                ? tx('📺 Reklam İzle (1/3) · 1. İpucu & Hamle', '📺 Watch Ad (1/3) · Hint 1 & Move', lang)
                 : adWatchedCount === 1
-                ? '📺 Reklam İzle (2/3) · 2. İpucu & Adım'
+                ? tx('📺 Reklam İzle (2/3) · 2. İpucu & Adım', '📺 Watch Ad (2/3) · Hint 2 & Step', lang)
                 : adWatchedCount === 2
-                ? '📺 Reklam İzle (3/3) · Tam Çözüm'
-                : '✓ Ödül Tamam'}
+                ? tx('📺 Reklam İzle (3/3) · Tam Çözüm', '📺 Watch Ad (3/3) · Full Solution', lang)
+                : tx('✓ Ödül Tamam', '✓ Reward Claimed', lang)}
             </button>
           </div>
           <button
@@ -2226,7 +2365,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
             onClick={onClose}
             className="rounded-lg border border-[#5c4024] bg-[#211810] px-4 py-2 text-sm font-medium text-[#d6c2a5] hover:text-white"
           >
-            Kapat
+            {tx('Kapat', 'Close', lang)}
           </button>
         </div>
       </div>
@@ -2243,56 +2382,158 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
             if (nextCount === 1) {
               if (puzzle.expectedCode) {
                 setDigits(puzzle.expectedCode[0]);
-                setHintText(`İpucu 1: Şifrenin 1. hanesini "${puzzle.expectedCode[0]}" olarak tuşla.`);
+                setHintText(
+                  tx(
+                    `İpucu 1: Şifrenin 1. hanesini "${puzzle.expectedCode[0]}" olarak tuşla.`,
+                    `Hint 1: Enter "${puzzle.expectedCode[0]}" as the 1st digit of the code.`,
+                    lang
+                  )
+                );
               } else if (puzzle.kind === 'arrow_swap') {
                 const opt = solveOptimalArrowMove(arrowSlots, arrowCountEach);
                 setSuggestedArrow(opt);
-                setHintText(opt !== null ? `İpucu 1: ${opt + 1}. yuvadaki "${arrowSlots[opt] === 'R' ? '▶' : '◀'}" okuna tıklayıp boş yuvaya kaydır (yeşil çerçeveyle parıldıyor).` : 'İpucu 1: Karşı okların üzerinden atlayarak sıradaki oku boş alana taşı.');
+                setHintText(
+                  opt !== null
+                    ? tx(
+                        `İpucu 1: ${opt + 1}. yuvadaki "${arrowSlots[opt] === 'R' ? '▶' : '◀'}" okuna tıklayıp boş yuvaya kaydır (yeşil çerçeveyle parıldıyor).`,
+                        `Hint 1: Click the "${arrowSlots[opt] === 'R' ? '▶' : '◀'}" arrow in slot #${opt + 1} (highlighted in green) to slide it into the empty slot.`,
+                        lang
+                      )
+                    : tx(
+                        'İpucu 1: Karşı okların üzerinden atlayarak sıradaki oku boş alana taşı.',
+                        'Hint 1: Jump over an opposing arrow to move the next peg into the empty slot.',
+                        lang
+                      )
+                );
               } else if (puzzle.kind === 'pipe_network') {
-                setHintText('İpucu 1: Sol üst giriş borusuna (1, 1) tıklayarak su akış yönünü sağa ve aşağı bağla.');
+                setHintText(
+                  tx(
+                    'İpucu 1: Sol üst giriş borusuna (1, 1) tıklayarak su akış yönünü sağa ve aşağı bağla.',
+                    'Hint 1: Click the top-left inlet pipe (1, 1) to route flow right and down.',
+                    lang
+                  )
+                );
               } else if (puzzle.kind === 'sliding_bolt') {
-                setHintText('İpucu 1: 2. satırdaki dikey demir bloğu yukarı kaydırarak kızıl sürgünün (◆) önünü aç.');
+                setHintText(
+                  tx(
+                    'İpucu 1: 2. satırdaki dikey demir bloğu yukarı kaydırarak kızıl sürgünün (◆) önünü aç.',
+                    'Hint 1: Slide the vertical iron block in row 2 upward to clear a path for the crimson bolt (◆).',
+                    lang
+                  )
+                );
               } else if (puzzle.kind === 'psych_dial' || puzzle.kind === 'coupled_gears') {
-                setHintText(`İpucu 1: 1. çarkı "${SYMBOLS[psychTarget[0]]}" sembolüne getir.`);
+                setHintText(
+                  tx(
+                    `İpucu 1: 1. çarkı "${symbolNames[psychTarget[0]]}" sembolüne getir.`,
+                    `Hint 1: Turn the 1st gear to the "${symbolNames[psychTarget[0]]}" symbol.`,
+                    lang
+                  )
+                );
               } else if (puzzle.kind === 'ring_align') {
-                setHintText('İpucu 1: 1. halkayı üstteki altın 0° çentiğine hizala.');
+                setHintText(
+                  tx(
+                    'İpucu 1: 1. halkayı üstteki altın 0° çentiğine hizala.',
+                    'Hint 1: Align Ring 1 with the top golden 0° notch.',
+                    lang
+                  )
+                );
               } else if (puzzle.kind === 'laser_mirrors') {
-                setHintText('İpucu 1: İlk ◈ sensörün önüne "/" prizması yerleştir.');
+                setHintText(
+                  tx(
+                    'İpucu 1: İlk ◈ sensörün önüne "/" prizması yerleştir.',
+                    'Hint 1: Place a "/" prism in front of the first ◈ sensor.',
+                    lang
+                  )
+                );
               } else {
-                setHintText('İpucu 1: Bulmacanın başlangıç parçasını doğru yöne çevir.');
+                setHintText(
+                  tx(
+                    'İpucu 1: Bulmacanın başlangıç parçasını doğru yöne çevir.',
+                    'Hint 1: Rotate the starting piece of the puzzle toward the right path.',
+                    lang
+                  )
+                );
               }
-              setStatusMsg('1. İpucu açıldı.');
+              setStatusMsg(tx('1. İpucu açıldı.', 'Hint 1 unlocked.', lang));
               onSound('digit', 520);
             } else if (nextCount === 2) {
               if (puzzle.expectedCode) {
                 const half = puzzle.expectedCode.slice(0, Math.ceil(puzzle.expectedCode.length / 2));
                 setDigits(half);
-                setHintText(`İpucu 2: Şifrenin ilk yarısı (${half}) girildi. Sıradaki hanelere devam et.`);
+                setHintText(
+                  tx(
+                    `İpucu 2: Şifrenin ilk yarısı (${half}) girildi. Sıradaki hanelere devam et.`,
+                    `Hint 2: First half of the code (${half}) entered. Continue with the remaining digits.`,
+                    lang
+                  )
+                );
               } else if (puzzle.kind === 'arrow_swap') {
                 const opt = solveOptimalArrowMove(arrowSlots, arrowCountEach);
                 setSuggestedArrow(opt);
-                setHintText(opt !== null ? `İpucu 2: Sıradaki en doğru hamle olarak ${opt + 1}. yuvadaki oku hareket ettir.` : 'İpucu 2: Sol okları sola, sağ okları sağ tarafa toplayacak şekilde kaydır.');
+                setHintText(
+                  opt !== null
+                    ? tx(
+                        `İpucu 2: Sıradaki en doğru hamle olarak ${opt + 1}. yuvadaki oku hareket ettir.`,
+                        `Hint 2: Move the arrow in slot #${opt + 1} as the next optimal move.`,
+                        lang
+                      )
+                    : tx(
+                        'İpucu 2: Sol okları sola, sağ okları sağ tarafa toplayacak şekilde kaydır.',
+                        'Hint 2: Slide left arrows left and right arrows right.',
+                        lang
+                      )
+                );
               } else if (puzzle.kind === 'pipe_network') {
-                setHintText('İpucu 2: Orta kısımdaki yeşil basınçlı boru hattını sağ alt köşeye doğru birleştir.');
+                setHintText(
+                  tx(
+                    'İpucu 2: Orta kısımdaki yeşil basınçlı boru hattını sağ alt köşeye doğru birleştir.',
+                    'Hint 2: Connect the pressurized green line in the middle toward the bottom-right outlet.',
+                    lang
+                  )
+                );
               } else if (puzzle.kind === 'sliding_bolt') {
-                setHintText('İpucu 2: Kızıl sürgüyü (◆) sağa doğru orta çıkış kanalına kaydır.');
+                setHintText(
+                  tx(
+                    'İpucu 2: Kızıl sürgüyü (◆) sağa doğru orta çıkış kanalına kaydır.',
+                    'Hint 2: Slide the crimson bolt (◆) right toward the middle exit chute.',
+                    lang
+                  )
+                );
               } else if (puzzle.kind === 'psych_dial' || puzzle.kind === 'coupled_gears') {
-                setHintText('İpucu 2: 2. ve 3. çarkları hedef sembollere kilitle.');
+                setHintText(
+                  tx(
+                    'İpucu 2: 2. ve 3. çarkları hedef sembollere kilitle.',
+                    'Hint 2: Lock gears 2 and 3 onto their target symbols.',
+                    lang
+                  )
+                );
               } else {
-                setHintText('İpucu 2: Ara bağlantıları sırasıyla hizala.');
+                setHintText(
+                  tx(
+                    'İpucu 2: Ara bağlantıları sırasıyla hizala.',
+                    'Hint 2: Align the intermediate links in order.',
+                    lang
+                  )
+                );
               }
-              setStatusMsg('2. İpucu açıldı.');
+              setStatusMsg(tx('2. İpucu açıldı.', 'Hint 2 unlocked.', lang));
               onSound('gear', 600);
             } else {
               if (puzzle.expectedCode) {
                 setDigits(puzzle.expectedCode);
-                setHintText(`Tam Çözüm: Şifrenin tamamı (${puzzle.expectedCode}) otomatik girildi.`);
+                setHintText(
+                  tx(
+                    `Tam Çözüm: Şifrenin tamamı (${puzzle.expectedCode}) otomatik girildi.`,
+                    `Full Solution: Complete code (${puzzle.expectedCode}) entered automatically.`,
+                    lang
+                  )
+                );
               } else if (puzzle.kind === 'arrow_swap') {
-                setHintText('Tam Çözüm: Tüm oklar kendi taraflarında kilitlendi!');
+                setHintText(tx('Tam Çözüm: Tüm oklar kendi taraflarında kilitlendi!', 'Full Solution: All arrows locked on their target sides!', lang));
               } else {
-                setHintText('Tam Çözüm: Kilit mekanizması tamamen çözüldü!');
+                setHintText(tx('Tam Çözüm: Kilit mekanizması tamamen çözüldü!', 'Full Solution: Lock mechanism completely solved!', lang));
               }
-              triggerSuccess('Tam çözüm uygulandı!');
+              triggerSuccess(tx('Tam çözüm uygulandı!', 'Full solution applied!', lang));
             }
           }}
         />

@@ -19,7 +19,9 @@ import {
   Volume2,
   VolumeX,
   X,
+  Globe,
 } from 'lucide-react';
+import { setAppLang, tx, useAppLang, type AppLang } from '../game/i18n';
 
 export type MenuTab = 'main' | 'rate' | 'feedback' | 'contact';
 
@@ -30,6 +32,7 @@ interface GameMenuModalProps {
   initialTab?: MenuTab;
   saveFlash?: boolean;
   lastSavedAt?: number | null;
+  onLanguageChange?: (lang: AppLang) => void;
   onClose: () => void;
   onResume?: () => void;
   onSave?: () => void;
@@ -50,6 +53,7 @@ export const GameMenuModal: React.FC<GameMenuModalProps> = ({
   initialTab = 'main',
   saveFlash = false,
   lastSavedAt = null,
+  onLanguageChange,
   onClose,
   onResume,
   onSave,
@@ -57,7 +61,13 @@ export const GameMenuModal: React.FC<GameMenuModalProps> = ({
   onReturnToMainMenu,
   onRestart,
 }) => {
+  const [lang, setLangState] = useAppLang();
   const [activeTab, setActiveTab] = useState<MenuTab>(initialTab);
+  const handleSelectLang = (next: AppLang) => {
+    setAppLang(next);
+    setLangState(next);
+    onLanguageChange?.(next);
+  };
   const [rating, setRating] = useState<number>(() => {
     try {
       const saved = localStorage.getItem(RATING_STORAGE_KEY);
@@ -113,13 +123,26 @@ export const GameMenuModal: React.FC<GameMenuModalProps> = ({
     e.preventDefault();
     if (!feedbackText.trim()) return;
 
-    const sender = feedbackName.trim() || 'Oyuncu';
-    const subject = `Küllerden 5139 - Oyuncu Geri Bildirimi (v1.0.${appVersion})`;
-    const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : 'Bilinmiyor';
-    const dateStr = new Date().toLocaleString('tr-TR');
+    const sender = feedbackName.trim() || tx('Oyuncu', 'Player', lang);
+    const subject =
+      lang === 'en'
+        ? `From the Ashes 5139 - Player Feedback (v1.0.${appVersion})`
+        : `Küllerden 5139 - Oyuncu Geri Bildirimi (v1.0.${appVersion})`;
+    const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : tx('Bilinmiyor', 'Unknown', lang);
+    const dateStr = new Date().toLocaleString(lang === 'en' ? 'en-US' : 'tr-TR');
 
-    const body = 
-`Kategori: ${feedbackCategory.toUpperCase()}
+    const body =
+      lang === 'en'
+        ? `Category: ${feedbackCategory.toUpperCase()}
+Sender: ${sender}
+Game Version: v1.0.${appVersion}
+Device / Browser: ${userAgent}
+Date: ${dateStr}
+
+--- PLAYER FEEDBACK ---
+${feedbackText.trim()}
+`
+        : `Kategori: ${feedbackCategory.toUpperCase()}
 Gönderen: ${sender}
 Oyun Sürümü: v1.0.${appVersion}
 Cihaz / Tarayıcı: ${userAgent}
@@ -155,10 +178,20 @@ ${feedbackText.trim()}
   };
 
   const handleDirectEmail = () => {
-    const subject = `Küllerden 5139 - Oyuncu Geri Bildirimi (v1.0.${appVersion})`;
-    const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : 'Bilinmiyor';
-    const body = 
-`Oyun Sürümü: v1.0.${appVersion}
+    const subject =
+      lang === 'en'
+        ? `From the Ashes 5139 - Player Feedback (v1.0.${appVersion})`
+        : `Küllerden 5139 - Oyuncu Geri Bildirimi (v1.0.${appVersion})`;
+    const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : tx('Bilinmiyor', 'Unknown', lang);
+    const body =
+      lang === 'en'
+        ? `Game Version: v1.0.${appVersion}
+Device / Browser: ${userAgent}
+Date: ${new Date().toLocaleString('en-US')}
+
+Write your feedback or message below:
+`
+        : `Oyun Sürümü: v1.0.${appVersion}
 Cihaz / Tarayıcı: ${userAgent}
 Tarih: ${new Date().toLocaleString('tr-TR')}
 
@@ -194,11 +227,11 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
   };
 
   const ratingDescriptions: Record<number, string> = {
-    1: 'Geliştirilmesi gerekiyor',
-    2: 'Fena değil, eksikler var',
-    3: 'İyi bir gizem deneyimi',
-    4: 'Çok başarılı ve sürükleyici!',
-    5: 'Mükemmel! Başyapıt bir kaçış oyunu ⭐',
+    1: tx('Geliştirilmesi gerekiyor', 'Needs improvement', lang),
+    2: tx('Fena değil, eksikler var', 'Not bad, has a few gaps', lang),
+    3: tx('İyi bir gizem deneyimi', 'A good mystery experience', lang),
+    4: tx('Çok başarılı ve sürükleyici!', 'Very polished and immersive!', lang),
+    5: tx('Mükemmel! Başyapıt bir kaçış oyunu ⭐', 'Masterpiece escape adventure! ⭐', lang),
   };
 
   return (
@@ -215,10 +248,10 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
             </div>
             <div>
               <div className="font-display text-base font-bold tracking-wider text-[#fed7aa] uppercase sm:text-lg">
-                KÜLLERDEN 5139
+                {tx('KÜLLERDEN 5139', 'FROM THE ASHES 5139', lang)}
               </div>
               <div className="text-[10px] font-semibold tracking-wider text-[#7fe0d0] uppercase">
-                Oyun &amp; Sistem Menüsü
+                {tx('Oyun & Sistem Menüsü', 'Game & System Menu', lang)}
               </div>
             </div>
           </div>
@@ -226,7 +259,7 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
           <button
             type="button"
             onClick={onClose}
-            aria-label="Menüyü Kapat"
+            aria-label={tx('Menüyü Kapat', 'Close Menu', lang)}
             className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#304447] bg-[#101b1d] text-[#cbd5e1] transition-colors hover:border-[#f97316] hover:bg-[#20100a] hover:text-white"
           >
             <X className="h-5 w-5" />
@@ -245,7 +278,7 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
             }`}
           >
             <Play className="h-3.5 w-3.5 fill-current" />
-            <span>Genel</span>
+            <span>{tx('Genel', 'General', lang)}</span>
           </button>
 
           <button
@@ -258,7 +291,7 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
             }`}
           >
             <Star className="h-3.5 w-3.5 fill-current text-[#fbbf24]" />
-            <span>Puan Ver</span>
+            <span>{tx('Puan Ver', 'Rate', lang)}</span>
           </button>
 
           <button
@@ -271,7 +304,7 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
             }`}
           >
             <MessageSquare className="h-3.5 w-3.5" />
-            <span>Geri Bildirim</span>
+            <span>{tx('Geri Bildirim', 'Feedback', lang)}</span>
           </button>
 
           <button
@@ -284,7 +317,7 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
             }`}
           >
             <User className="h-3.5 w-3.5 text-[#fb923c]" />
-            <span>Geliştirici</span>
+            <span>{tx('Geliştirici', 'Developer', lang)}</span>
           </button>
         </div>
 
@@ -307,13 +340,52 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
                       <Play className="h-5 w-5 fill-current" />
                     </div>
                     <div>
-                      <div className="text-sm font-bold sm:text-base">Oyuna Devam Et</div>
-                      <div className="text-xs text-[#fed7aa]/90">Kaldığın yerden hemen sürdür</div>
+                      <div className="text-sm font-bold sm:text-base">{tx('Oyuna Devam Et', 'Resume Game', lang)}</div>
+                      <div className="text-xs text-[#fed7aa]/90">
+                        {tx('Kaldığın yerden hemen sürdür', 'Continue right where you left off', lang)}
+                      </div>
                     </div>
                   </div>
                   <ChevronRight className="h-5 w-5 text-white/80" />
                 </button>
               )}
+
+              {/* Language Selector (Strictly Türkçe & English) */}
+              <div className="flex items-center justify-between rounded-xl border border-[#233538] bg-[#0c181a] p-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#2b4447] bg-[#112326] text-[#5eead4]">
+                    <Globe className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <div className="text-xs font-bold text-[#f1f5f9] sm:text-sm">
+                      {tx('Oyun Dili / Language', 'Language / Oyun Dili', lang)}
+                    </div>
+                    <div className="text-[11px] text-[#94a3b8]">
+                      {tx('Tüm menü ve hikaye metinleri', 'All menus & story texts', lang)}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 rounded-lg border border-[#283c3f] bg-[#070f10] p-1">
+                  <button
+                    type="button"
+                    onClick={() => handleSelectLang('tr')}
+                    className={`rounded-md px-2.5 py-1 text-xs font-bold transition-colors ${
+                      lang === 'tr' ? 'bg-[#ea580c] text-white' : 'text-[#94a3b8] hover:text-white'
+                    }`}
+                  >
+                    Türkçe
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectLang('en')}
+                    className={`rounded-md px-2.5 py-1 text-xs font-bold transition-colors ${
+                      lang === 'en' ? 'bg-[#ea580c] text-white' : 'text-[#94a3b8] hover:text-white'
+                    }`}
+                  >
+                    English
+                  </button>
+                </div>
+              </div>
 
               {/* Save Game Button */}
               {isPlaying && onSave && (
@@ -336,20 +408,20 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
                     </div>
                     <div>
                       <div className="text-sm font-bold sm:text-base">
-                        {saveFlash ? 'İlerleme Kaydedildi!' : 'İlerlemeyi Kaydet'}
+                        {saveFlash ? tx('İlerleme Kaydedildi!', 'Progress Saved!', lang) : tx('İlerlemeyi Kaydet', 'Save Progress', lang)}
                       </div>
                       <div className="text-xs text-[#9bb3af]">
                         {lastSavedAt
-                          ? `Son Kayıt: ${new Date(lastSavedAt).toLocaleTimeString('tr-TR', {
+                          ? `${tx('Son Kayıt:', 'Last Save:', lang)} ${new Date(lastSavedAt).toLocaleTimeString(lang === 'en' ? 'en-US' : 'tr-TR', {
                               hour: '2-digit',
                               minute: '2-digit',
                             })}`
-                          : 'Şu anki konum, anahtarlar ve kâğıtları sakla'}
+                          : tx('Şu anki konum, anahtarlar ve kâğıtları sakla', 'Store current position, keys, and papers', lang)}
                       </div>
                     </div>
                   </div>
                   <span className="font-mono-num rounded bg-[#091516] px-2 py-1 text-[11px] font-bold text-[#7fe0d0]">
-                    KAYDET
+                    {tx('KAYDET', 'SAVE', lang)}
                   </span>
                 </button>
               )}
@@ -367,10 +439,12 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
                     </div>
                     <div>
                       <div className="text-xs font-bold text-[#f1f5f9] sm:text-sm">
-                        Oyun Sesleri &amp; Radyo Efektleri
+                        {tx('Oyun Sesleri & Radyo Efektleri', 'Game Audio & Radio SFX', lang)}
                       </div>
                       <div className="text-[11px] text-[#94a3b8]">
-                        {muted ? 'Sesler kapalı (Sessiz mod)' : 'Sesler açık (Atmosferik ses devrede)'}
+                        {muted
+                          ? tx('Sesler kapalı (Sessiz mod)', 'Sound muted (Silent mode)', lang)
+                          : tx('Sesler açık (Atmosferik ses devrede)', 'Sound enabled (Atmospheric audio active)', lang)}
                       </div>
                     </div>
                   </div>
@@ -379,7 +453,7 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
                       muted ? 'bg-[#291012] text-[#fca5a5]' : 'bg-[#0f2e24] text-[#86efac]'
                     }`}
                   >
-                    {muted ? 'KAPALI' : 'AÇIK'}
+                    {muted ? tx('KAPALI', 'OFF', lang) : tx('AÇIK', 'ON', lang)}
                   </span>
                 </button>
               )}
@@ -393,9 +467,11 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
                 >
                   <div className="flex items-center gap-1 text-[#fbbf24]">
                     <Star className="h-4 w-4 fill-current" />
-                    <span className="text-xs font-bold">Puan Ver</span>
+                    <span className="text-xs font-bold">{tx('Puan Ver', 'Rate Game', lang)}</span>
                   </div>
-                  <span className="text-[11px] text-[#fed7aa]/80">Oyunu 5 yıldızla destekle</span>
+                  <span className="text-[11px] text-[#fed7aa]/80">
+                    {tx('Oyunu 5 yıldızla destekle', 'Support with 5 stars', lang)}
+                  </span>
                 </button>
 
                 <button
@@ -405,16 +481,18 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
                 >
                   <div className="flex items-center gap-1 text-[#22d3ee]">
                     <MessageSquare className="h-4 w-4" />
-                    <span className="text-xs font-bold">Geri Bildirim</span>
+                    <span className="text-xs font-bold">{tx('Geri Bildirim', 'Feedback', lang)}</span>
                   </div>
-                  <span className="text-[11px] text-[#a5f3fc]/80">Öneri veya hata ilet</span>
+                  <span className="text-[11px] text-[#a5f3fc]/80">
+                    {tx('Öneri veya hata ilet', 'Send suggestions or bugs', lang)}
+                  </span>
                 </button>
               </div>
 
               {/* Exit Game / Return to Main Menu Actions */}
               <div className="mt-3 border-t border-[#1f2d30] pt-3">
                 <div className="mb-2 text-[11px] font-bold tracking-wider text-[#94a3b8] uppercase">
-                  Oyun &amp; Çıkış Yönetimi
+                  {tx('Oyun & Çıkış Yönetimi', 'Game & Exit Controls', lang)}
                 </div>
 
                 <div className="flex flex-col gap-2">
@@ -427,10 +505,10 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
                       <div className="flex items-center gap-2.5">
                         <LogOut className="h-4 w-4 text-[#fb923c]" />
                         <span className="text-xs font-bold text-[#fed7aa] sm:text-sm">
-                          Ana Menüye / Başlangıca Dön
+                          {tx('Ana Menüye / Başlangıca Dön', 'Return to Main Menu', lang)}
                         </span>
                       </div>
-                      <span className="text-[11px] text-[#fcd34d]">İlerleme Kaydedilir</span>
+                      <span className="text-[11px] text-[#fcd34d]">{tx('İlerleme Kaydedilir', 'Progress Saved', lang)}</span>
                     </button>
                   )}
 
@@ -438,7 +516,7 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
                     <button
                       type="button"
                       onClick={() => {
-                        if (confirm('Oyun yeniden başlatılsın mı?')) {
+                        if (confirm(tx('Oyun yeniden başlatılsın mı?', 'Restart the game?', lang))) {
                           onRestart();
                         }
                       }}
@@ -447,17 +525,17 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
                       <div className="flex items-center gap-2.5">
                         <RotateCcw className="h-4 w-4 text-[#94a3b8]" />
                         <span className="text-xs font-semibold text-[#cbd5e1] sm:text-sm">
-                          Yeniden Başlat
+                          {tx('Yeniden Başlat', 'Restart', lang)}
                         </span>
                       </div>
-                      <span className="text-[11px] text-[#64748b]">Sıfırla</span>
+                      <span className="text-[11px] text-[#64748b]">{tx('Sıfırla', 'Reset', lang)}</span>
                     </button>
                   )}
 
                   <button
                     type="button"
                     onClick={() => {
-                      if (confirm('Uygulamadan çıkmak istediğinize emin misiniz?')) {
+                      if (confirm(tx('Uygulamadan çıkmak istediğinize emin misiniz?', 'Are you sure you want to quit?', lang))) {
                         handleQuitApplication();
                       }
                     }}
@@ -466,10 +544,10 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
                     <div className="flex items-center gap-2.5">
                       <LogOut className="h-4 w-4 text-[#f87171]" />
                       <span className="text-xs font-semibold text-[#fecdd3] sm:text-sm">
-                        Oyundan / Uygulamadan Çık
+                        {tx('Oyundan / Uygulamadan Çık', 'Quit Game / App', lang)}
                       </span>
                     </div>
-                    <span className="text-[11px] text-[#fca5a5]">Kapat</span>
+                    <span className="text-[11px] text-[#fca5a5]">{tx('Kapat', 'Quit', lang)}</span>
                   </button>
                 </div>
               </div>
@@ -484,10 +562,14 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
               </div>
 
               <h3 className="mt-3 font-display text-xl font-bold tracking-wide text-[#fef08a] sm:text-2xl">
-                KÜLLERDEN 5139’A PUAN VER
+                {tx('KÜLLERDEN 5139’A PUAN VER', 'RATE FROM THE ASHES 5139', lang)}
               </h3>
               <p className="mt-1 max-w-sm text-xs text-[#cbd5e1] sm:text-sm">
-                Bağımsız Türk yapımı korku &amp; bulmaca oyunumuzu değerlendirerek bize büyük destek olabilirsiniz.
+                {tx(
+                  'Bağımsız Türk yapımı korku & bulmaca oyunumuzu değerlendirerek bize büyük destek olabilirsiniz.',
+                  'Support our indie horror & puzzle adventure by rating the game.',
+                  lang
+                )}
               </p>
 
               {/* 5-Star Interactive Rating Widget */}
@@ -502,7 +584,7 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
                       onMouseLeave={() => setHoverRating(0)}
                       onClick={() => handleRate(starVal)}
                       className="group flex p-1 transition-transform hover:scale-125 active:scale-95"
-                      aria-label={`${starVal} Yıldız`}
+                      aria-label={`${starVal} ${tx('Yıldız', 'Stars', lang)}`}
                     >
                       <Star
                         className={`h-9 w-9 transition-colors sm:h-11 sm:w-11 ${
@@ -517,13 +599,15 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
               </div>
 
               <div className="min-h-[22px] text-xs font-bold text-[#fde68a]">
-                {rating > 0 ? ratingDescriptions[rating] : 'Yıldızlara dokunarak puanınızı seçin'}
+                {rating > 0
+                  ? ratingDescriptions[rating]
+                  : tx('Yıldızlara dokunarak puanınızı seçin', 'Tap the stars to choose your rating', lang)}
               </div>
 
               {ratingSavedToast && (
                 <div className="mt-3 flex items-center gap-1.5 rounded-lg border border-[#34d399]/60 bg-[#092b21] px-3.5 py-1.5 text-xs font-bold text-[#6ee7b7] animate-fadeIn">
                   <Check className="h-4 w-4" />
-                  <span>Puanınız kaydedildi! Çok teşekkür ederiz.</span>
+                  <span>{tx('Puanınız kaydedildi! Çok teşekkür ederiz.', 'Rating saved! Thank you so much.', lang)}</span>
                 </div>
               )}
 
@@ -535,10 +619,14 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
                   className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#d97706] to-[#b45309] px-5 py-3 text-xs font-bold text-white shadow-lg transition-all hover:scale-[1.02] active:scale-95 sm:text-sm"
                 >
                   <ExternalLink className="h-4 w-4" />
-                  <span>Google Play Store Sayfasında Yorum Yap</span>
+                  <span>{tx('Google Play Store Sayfasında Yorum Yap', 'Leave a Review on Google Play Store', lang)}</span>
                 </button>
                 <span className="text-[11px] text-[#94a3b8]">
-                  Yorumlarınız yeni katlar ve sığınak güncellemeleri için doğrudan incelenmektedir.
+                  {tx(
+                    'Yorumlarınız yeni katlar ve sığınak güncellemeleri için doğrudan incelenmektedir.',
+                    'Your reviews are read directly for upcoming floors and bunker updates.',
+                    lang
+                  )}
                 </span>
               </div>
             </div>
@@ -549,20 +637,24 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
             <form onSubmit={handleSendFeedback} className="flex flex-col gap-3">
               <div>
                 <div className="font-display text-base font-bold text-[#5eead4]">
-                  GÖRÜŞ VE GERİ BİLDİRİMİNİZİ İLETİN
+                  {tx('GÖRÜŞ VE GERİ BİLDİRİMİNİZİ İLETİN', 'SEND YOUR FEEDBACK', lang)}
                 </div>
                 <div className="text-xs text-[#94a3b8]">
-                  Karşılaştığınız bir hata, yeni oda önerisi veya genel düşünceleriniz doğrudan kayıt altına alınır.
+                  {tx(
+                    'Karşılaştığınız bir hata, yeni oda önerisi veya genel düşünceleriniz doğrudan kayıt altına alınır.',
+                    'Any bug report, room idea, or feedback is recorded directly.',
+                    lang
+                  )}
                 </div>
               </div>
 
               {/* Category Pills */}
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {[
-                  { id: 'oneri', label: '💡 Öneri & Fikir' },
-                  { id: 'hata', label: '🐞 Hata Bildirimi' },
-                  { id: 'bulmaca', label: '🧩 Bulmaca' },
-                  { id: 'genel', label: '💬 Genel Yorum' },
+                  { id: 'oneri', label: tx('💡 Öneri & Fikir', '💡 Suggestion', lang) },
+                  { id: 'hata', label: tx('🐞 Hata Bildirimi', '🐞 Bug Report', lang) },
+                  { id: 'bulmaca', label: tx('🧩 Bulmaca', '🧩 Puzzle', lang) },
+                  { id: 'genel', label: tx('💬 Genel Yorum', '💬 General', lang) },
                 ].map((cat) => (
                   <button
                     key={cat.id}
@@ -582,7 +674,7 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
               {/* Name / Badge input */}
               <div>
                 <label htmlFor="fb-name" className="mb-1 block text-xs font-medium text-[#cbd5e1]">
-                  İsminiz / Kimlik Kodunuz (İsteğe bağlı):
+                  {tx('İsminiz / Kimlik Kodunuz (İsteğe bağlı):', 'Your Name / Badge Code (Optional):', lang)}
                 </label>
                 <input
                   id="fb-name"
@@ -590,7 +682,7 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
                   maxLength={40}
                   value={feedbackName}
                   onChange={(e) => setFeedbackName(e.target.value)}
-                  placeholder="Örn: Dr. Emir (5139)"
+                  placeholder={tx('Örn: Dr. Emir (5139)', 'e.g. Dr. Emir (5139)', lang)}
                   className="w-full rounded-lg border border-[#2d3e42] bg-[#071113] px-3 py-2 text-xs text-[#e2ecea] placeholder-[#64748b] focus:border-[#2dd4bf] focus:outline-none"
                 />
               </div>
@@ -598,7 +690,7 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
               {/* Feedback Textarea */}
               <div>
                 <label htmlFor="fb-text" className="mb-1 block text-xs font-medium text-[#cbd5e1]">
-                  Mesajınız: <span className="text-[#f87171]">*</span>
+                  {tx('Mesajınız:', 'Your Message:', lang)} <span className="text-[#f87171]">*</span>
                 </label>
                 <textarea
                   id="fb-text"
@@ -606,7 +698,11 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
                   rows={4}
                   value={feedbackText}
                   onChange={(e) => setFeedbackText(e.target.value)}
-                  placeholder="Oyun deneyiminiz, bulmacalar veya bildirmek istediğiniz teknik sorunları buraya yazabilirsiniz..."
+                  placeholder={tx(
+                    'Oyun deneyiminiz, bulmacalar veya bildirmek istediğiniz teknik sorunları buraya yazabilirsiniz...',
+                    'Share your experience, puzzle thoughts, or any technical issues here...',
+                    lang
+                  )}
                   className="w-full rounded-lg border border-[#2d3e42] bg-[#071113] p-3 text-xs leading-relaxed text-[#e2ecea] placeholder-[#64748b] focus:border-[#2dd4bf] focus:outline-none sm:text-sm"
                 />
               </div>
@@ -614,7 +710,13 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
               {feedbackSentToast && (
                 <div className="flex items-center gap-2 rounded-lg border border-[#34d399]/70 bg-[#092a20] p-3 text-xs font-bold text-[#6ee7b7] animate-fadeIn">
                   <Check className="h-4 w-4 shrink-0" />
-                  <span>E-posta uygulamanız açıldı! Mesajınız cihaz/sürüm bilgisiyle hazırlandı.</span>
+                  <span>
+                    {tx(
+                      'E-posta uygulamanız açıldı! Mesajınız cihaz/sürüm bilgisiyle hazırlandı.',
+                      'Your email app opened! Your message has been pre-filled with device and version details.',
+                      lang
+                    )}
+                  </span>
                 </div>
               )}
 
@@ -625,20 +727,28 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0d9488] via-[#0f766e] to-[#047857] px-4 py-3 text-xs font-bold text-white shadow-[0_0_20px_rgba(13,148,136,0.35)] transition-all hover:scale-[1.01] active:scale-95 sm:text-sm"
                 >
                   <Send className="h-4 w-4" />
-                  <span>Geri Bildirimi E-posta ile Gönder (kullerden5139@gmail.com)</span>
+                  <span>
+                    {tx(
+                      'Geri Bildirimi E-posta ile Gönder (kullerden5139@gmail.com)',
+                      'Send Feedback via Email (kullerden5139@gmail.com)',
+                      lang
+                    )}
+                  </span>
                 </button>
 
                 <div className="flex items-center justify-between rounded-lg border border-[#1e3438] bg-[#071518] px-3 py-2 text-xs">
                   <div className="flex items-center gap-2 text-[#7dd3fc]">
                     <Mail className="h-4 w-4 text-[#38bdf8]" />
-                    <span>Resmi Destek: <strong>{CONTACT_EMAIL}</strong></span>
+                    <span>
+                      {tx('Resmi Destek:', 'Official Support:', lang)} <strong>{CONTACT_EMAIL}</strong>
+                    </span>
                   </div>
                   <button
                     type="button"
                     onClick={handleDirectEmail}
                     className="rounded bg-[#122b33] px-2.5 py-1 text-[11px] font-semibold text-[#67e8f9] hover:bg-[#1a3b45]"
                   >
-                    Doğrudan E-posta Aç
+                    {tx('Doğrudan E-posta Aç', 'Open Email Directly', lang)}
                   </button>
                 </div>
               </div>
@@ -652,14 +762,14 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
                 <div className="flex items-center gap-2 text-[#fb923c]">
                   <User className="h-5 w-5 text-[#f97316]" />
                   <span className="font-display text-base font-bold uppercase sm:text-lg">
-                    GELİŞTİRİCİ BİLGİLERİ
+                    {tx('GELİŞTİRİCİ BİLGİLERİ', 'DEVELOPER INFO', lang)}
                   </span>
                 </div>
 
                 <div className="mt-3 flex items-center justify-between rounded-lg border border-[#7c2d12]/50 bg-[#241108]/90 p-3">
                   <div>
                     <div className="text-[10px] font-bold tracking-wider text-[#fdba74] uppercase">
-                      Geliştirici
+                      {tx('Geliştirici', 'Developer', lang)}
                     </div>
                     <div className="text-base font-bold text-[#fef08a] sm:text-lg">
                       Emir Arda SAĞLAM
@@ -674,7 +784,10 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#ea580c]/30 bg-[#1f1008] p-3 text-xs">
                   <div className="flex items-center gap-2 text-[#fed7aa]">
                     <Mail className="h-4 w-4 text-[#fb923c]" />
-                    <span>İletişim &amp; Destek: <strong className="text-[#fde68a]">{CONTACT_EMAIL}</strong></span>
+                    <span>
+                      {tx('İletişim & Destek:', 'Contact & Support:', lang)}{' '}
+                      <strong className="text-[#fde68a]">{CONTACT_EMAIL}</strong>
+                    </span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <button
@@ -683,22 +796,28 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
                       className="flex items-center gap-1 rounded bg-[#7c2d12] px-2.5 py-1 text-[11px] font-bold text-[#fed7aa] hover:bg-[#9a3412]"
                     >
                       <Send className="h-3 w-3" />
-                      <span>E-posta Yaz</span>
+                      <span>{tx('E-posta Yaz', 'Write Email', lang)}</span>
                     </button>
                     <button
                       type="button"
                       onClick={handleCopyEmail}
-                      title="E-posta Adresini Kopyala"
+                      title={tx('E-posta Adresini Kopyala', 'Copy Email Address', lang)}
                       className="flex items-center gap-1 rounded border border-[#7c2d12] bg-[#2a1309] px-2.5 py-1 text-[11px] font-semibold text-[#fdba74] hover:bg-[#3d1a0b]"
                     >
                       <Copy className="h-3 w-3" />
-                      <span>{emailCopiedToast ? 'Kopyalandı!' : 'Kopyala'}</span>
+                      <span>
+                        {emailCopiedToast ? tx('Kopyalandı!', 'Copied!', lang) : tx('Kopyala', 'Copy', lang)}
+                      </span>
                     </button>
                   </div>
                 </div>
 
                 <p className="mt-3 text-xs leading-relaxed text-[#cbd5e1]">
-                  Küllerden 5139; Emir Arda SAĞLAM tarafından bağımsız olarak geliştirilen hikaye odaklı gerilim, kaçış ve bulmaca oyunudur.
+                  {tx(
+                    'Küllerden 5139; Emir Arda SAĞLAM tarafından bağımsız olarak geliştirilen hikaye odaklı gerilim, kaçış ve bulmaca oyunudur.',
+                    'From the Ashes 5139 is an indie story-driven thriller, escape, and puzzle game developed by Emir Arda SAĞLAM.',
+                    lang
+                  )}
                 </p>
 
                 <div className="mt-3.5 flex flex-wrap items-center gap-2">
@@ -708,7 +827,7 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
                     className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-[#0d9488] to-[#0f766e] px-3.5 py-2.5 text-xs font-bold text-white shadow-md transition-all hover:brightness-110 active:scale-95"
                   >
                     <MessageSquare className="h-3.5 w-3.5" />
-                    <span>Geri Bildirim Formunu Aç</span>
+                    <span>{tx('Geri Bildirim Formunu Aç', 'Open Feedback Form', lang)}</span>
                   </button>
 
                   <button
@@ -726,15 +845,19 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
               <div className="rounded-xl border border-[#233538] bg-[#0b1719]/80 p-4 text-xs leading-relaxed text-[#cbd5e1]">
                 <div className="flex items-center gap-1.5 font-bold text-[#fed7aa]">
                   <Info className="h-4 w-4 text-[#f97316]" />
-                  <span>Küllerden 5139 Hakkında</span>
+                  <span>{tx('Küllerden 5139 Hakkında', 'About From the Ashes 5139', lang)}</span>
                 </div>
                 <p className="mt-2 text-[#94a3b8]">
-                  Kıyametin küllerinden 3 milyar yıl sonrasını, Şifa Hastanesi’ndeki gece nöbetlerini ve gizli Oda 5139 sığınağını birleştiren bağımsız hayatta kalma ve bulmaca oyunu.
+                  {tx(
+                    'Kıyametin küllerinden 3 milyar yıl sonrasını, Şifa Hastanesi’ndeki gece nöbetlerini ve gizli Oda 5139 sığınağını birleştiren bağımsız hayatta kalma ve bulmaca oyunu.',
+                    'An indie survival puzzle game uniting 3 billion years after the apocalypse, night shifts inside Healing Hospital, and the secret Room 5139 bunker.',
+                    lang
+                  )}
                 </p>
                 <div className="mt-3 flex flex-wrap items-center justify-between border-t border-[#1f2d30] pt-2.5 text-[11px] text-[#64748b]">
-                  <span>Versiyon: <strong className="text-[#cbd5e1]">v1.0.{appVersion}</strong></span>
-                  <span>Motor: <strong className="text-[#cbd5e1]">Three.js &amp; Capacitor</strong></span>
-                  <span>Geliştirici: <strong className="text-[#fed7aa]">Emir Arda SAĞLAM</strong></span>
+                  <span>{tx('Versiyon:', 'Version:', lang)} <strong className="text-[#cbd5e1]">v1.0.{appVersion}</strong></span>
+                  <span>{tx('Motor:', 'Engine:', lang)} <strong className="text-[#cbd5e1]">Three.js &amp; Capacitor</strong></span>
+                  <span>{tx('Geliştirici:', 'Developer:', lang)} <strong className="text-[#fed7aa]">Emir Arda SAĞLAM</strong></span>
                 </div>
               </div>
             </div>
@@ -749,10 +872,14 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
                 <LogOut className="h-6 w-6" />
               </div>
               <h4 className="mt-3 font-display text-lg font-bold text-[#fef3c7]">
-                Ana Menüye Dönülsün mü?
+                {tx('Ana Menüye Dönülsün mü?', 'Return to Main Menu?', lang)}
               </h4>
               <p className="mt-1 text-xs leading-relaxed text-[#cbd5e1]">
-                Şu anki kat ve ilerlemeniz otomatik olarak güvenli bir şekilde kaydedilecek ve başlangıç ekranına yönlendirileceksiniz.
+                {tx(
+                  'Şu anki kat ve ilerlemeniz otomatik olarak güvenli bir şekilde kaydedilecek ve başlangıç ekranına yönlendirileceksiniz.',
+                  'Your current floor and progress will be saved safely before returning to the start screen.',
+                  lang
+                )}
               </p>
               <div className="mt-5 flex gap-2.5">
                 <button
@@ -760,7 +887,7 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
                   onClick={() => setShowExitConfirm(false)}
                   className="flex-1 rounded-lg border border-[#475569] bg-[#1e293b] py-2 text-xs font-semibold text-[#e2e8f0] hover:bg-[#334155]"
                 >
-                  İptal
+                  {tx('İptal', 'Cancel', lang)}
                 </button>
                 <button
                   type="button"
@@ -771,7 +898,7 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
                   }}
                   className="flex-1 rounded-lg bg-gradient-to-r from-[#ea580c] to-[#dc2626] py-2 text-xs font-bold text-white shadow-md hover:brightness-110"
                 >
-                  Kaydet ve Çık
+                  {tx('Kaydet ve Çık', 'Save & Exit', lang)}
                 </button>
               </div>
             </div>
@@ -795,7 +922,7 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
                 }}
                 className="rounded-lg bg-[#f97316] px-3.5 py-1.5 font-bold text-black transition-transform hover:scale-105 active:scale-95"
               >
-                Devam Et
+                {tx('Devam Et', 'Resume', lang)}
               </button>
             )}
             <button
@@ -803,7 +930,7 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
               onClick={onClose}
               className="rounded-lg border border-[#334155] bg-[#111827] px-3.5 py-1.5 font-semibold text-[#cbd5e1] hover:bg-[#1e293b]"
             >
-              Kapat
+              {tx('Kapat', 'Close', lang)}
             </button>
           </div>
         </div>

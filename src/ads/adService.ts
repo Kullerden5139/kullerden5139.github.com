@@ -6,9 +6,11 @@ import {
   InterstitialAdPluginEvents,
   RewardAdPluginEvents,
 } from '@capacitor-community/admob';
+import { tx } from '../game/i18n';
 
 export interface RewardedAdResult {
   rewarded: boolean;
+  unavailable?: boolean;
   message?: string;
 }
 
@@ -245,19 +247,41 @@ export async function showRewarded(_rewardKind: string): Promise<RewardedAdResul
   if (!Capacitor.isNativePlatform()) {
     return {
       rewarded: false,
-      message: 'Ödüllü reklamlar yalnızca Android (AdMob) sürümünde aktiftir.',
+      unavailable: true,
+      message: tx(
+        'Ödüllü reklamlar yalnızca Android (AdMob) sürümünde aktiftir.',
+        'Rewarded ads are only available in the Android (AdMob) build.'
+      ),
     };
   }
 
-  await initAds();
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return {
+      rewarded: false,
+      unavailable: true,
+      message: tx('İnternet bağlantısı bulunamadı.', 'No internet connection found.'),
+    };
+  }
+
+  await Promise.race([
+    initAds(),
+    new Promise<void>((resolve) => window.setTimeout(resolve, 3500)),
+  ]);
 
   if (!rewardedLoaded) {
-    await preloadRewarded();
+    await Promise.race([
+      preloadRewarded(),
+      new Promise<void>((resolve) => window.setTimeout(resolve, 4500)),
+    ]);
   }
   if (!rewardedLoaded) {
     return {
       rewarded: false,
-      message: 'Reklam henüz yüklenmedi. İnternet bağlantını kontrol edip tekrar dene.',
+      unavailable: true,
+      message: tx(
+        'Reklam yüklenemedi. İnternet bağlantısı kontrol ediliyor.',
+        'Could not load ad. Checking internet connection.'
+      ),
     };
   }
 
@@ -279,7 +303,10 @@ export async function showRewarded(_rewardKind: string): Promise<RewardedAdResul
     const timer = window.setTimeout(() => {
       finish({
         rewarded: earned,
-        message: earned ? undefined : 'Reklam zaman aşımına uğradı.',
+        unavailable: !earned,
+        message: earned
+          ? undefined
+          : tx('Reklam zaman aşımına uğradı.', 'Ad request timed out.'),
       });
     }, 90000);
 
@@ -293,14 +320,19 @@ export async function showRewarded(_rewardKind: string): Promise<RewardedAdResul
         } else {
           finish({
             rewarded: false,
-            message: 'Ödülü almak için reklamı kapatmadan tamamlamalısın.',
+            unavailable: false,
+            message: tx(
+              'Ödülü almak için reklamı kapatmadan tamamlamalısın.',
+              'Watch the full ad without closing to earn the reward.'
+            ),
           });
         }
       }),
       AdMob.addListener(RewardAdPluginEvents.FailedToShow, () => {
         finish({
           rewarded: false,
-          message: 'Reklam gösterilemedi. Lütfen tekrar dene.',
+          unavailable: true,
+          message: tx('Reklam gösterilemedi.', 'Could not display the ad.'),
         });
       }),
     ])
@@ -316,7 +348,8 @@ export async function showRewarded(_rewardKind: string): Promise<RewardedAdResul
       .catch(() => {
         finish({
           rewarded: false,
-          message: 'Reklam oynatılırken bir hata oluştu.',
+          unavailable: true,
+          message: tx('Reklam oynatılırken bir hata oluştu.', 'An error occurred while playing the ad.'),
         });
       });
   });

@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Flashlight, Hand, PersonStanding } from 'lucide-react';
+import { tx, useAppLang } from '../game/i18n';
 
 interface TouchControlsProps {
   hasPrompt: boolean;
@@ -20,6 +21,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
   onFlashlight,
   onSprint,
 }) => {
+  const [lang] = useAppLang();
   const baseRef = useRef<HTMLDivElement>(null);
   const pointerIdRef = useRef<number | null>(null);
   const [knobOffset, setKnobOffset] = useState({ x: 0, y: 0 });
@@ -51,7 +53,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
 
   const shortPrompt = hasPrompt
     ? promptText.replace(/^E:\s*/i, '').slice(0, 18) + (promptText.length > 20 ? '…' : '')
-    : 'E · Aç / Saklan';
+    : tx('E · Aç / Saklan', 'E · Open / Hide', lang);
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20 select-none">
@@ -111,7 +113,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
             }`}
           >
             <PersonStanding className="h-4 w-4" />
-            <span>{sprintLocked ? 'Koşuyor' : 'Koş'}</span>
+            <span>{sprintLocked ? tx('Koşuyor', 'Sprinting', lang) : tx('Koş', 'Run', lang)}</span>
           </button>
 
           <button
@@ -128,7 +130,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
             }`}
           >
             <Flashlight className="h-4 w-4" />
-            <span>Fener</span>
+            <span>{tx('Fener', 'Light', lang)}</span>
           </button>
         </div>
 

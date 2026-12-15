@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Clock, FileText, Save, Tv, Zap, Wrench, Heart, Droplets } from 'lucide-react';
 import { AdPlayerModal } from './AdPlayerModal';
 import { PDA_CLUES, formatHourRange } from '../game/floors';
+import { translateHospitalText } from '../game/hospitalEn';
+import { tx, useAppLang } from '../game/i18n';
 import type {
   BasementClue,
   FloorId,
@@ -11,7 +13,14 @@ import type {
   StaffItemDef,
   StaffScheduleItem,
 } from '../game/types';
-import { AVATAR_OPTIONS, OUTFIT_OPTIONS, TRAIT_OPTIONS } from './CharacterCustomizeCard';
+import {
+  AVATAR_EN,
+  AVATAR_OPTIONS,
+  OUTFIT_EN,
+  OUTFIT_OPTIONS,
+  TRAIT_EN,
+  TRAIT_OPTIONS,
+} from './CharacterCustomizeCard';
 
 interface JournalModalProps {
   playerProfile: PlayerProfile;
@@ -68,6 +77,7 @@ export const JournalModal: React.FC<JournalModalProps> = ({
   onWatchAdRecharge,
   onClose,
 }) => {
+  const [lang] = useAppLang();
   const [adBusy, setAdBusy] = useState(false);
   const [adNotice, setAdNotice] = useState<string | null>(null);
   const [showRefillAd, setShowRefillAd] = useState(false);
@@ -76,6 +86,10 @@ export const JournalModal: React.FC<JournalModalProps> = ({
   const avatarInfo = AVATAR_OPTIONS.find((a) => a.id === playerProfile.avatar) ?? AVATAR_OPTIONS[0];
   const outfitInfo = OUTFIT_OPTIONS.find((o) => o.id === playerProfile.outfit) ?? OUTFIT_OPTIONS[0];
   const traitInfo = TRAIT_OPTIONS.find((t) => t.id === playerProfile.trait) ?? TRAIT_OPTIONS[0];
+  const avatarLabel = lang === 'en' ? AVATAR_EN[avatarInfo.id].label : avatarInfo.label;
+  const outfitLabel = lang === 'en' ? OUTFIT_EN[outfitInfo.id].label : outfitInfo.label;
+  const traitLabel = lang === 'en' ? TRAIT_EN[traitInfo.id].label : traitInfo.label;
+  const traitDesc = lang === 'en' ? TRAIT_EN[traitInfo.id].desc : traitInfo.desc;
   const AvatarIcon = avatarInfo.icon;
   const cipherDigits = [0, 1, 2, 3, 4, 5].map((idx) => {
     const foundPaper = papers5139.find((p) => p.found && p.cipherIndex === idx);
@@ -93,7 +107,9 @@ export const JournalModal: React.FC<JournalModalProps> = ({
     try {
       const res = await onWatchAdRecharge();
       if (res.rewarded) {
-        setAdNotice('El feneri pili %100 dolduruldu.');
+        setAdNotice(
+          tx('El feneri pili %100 dolduruldu.', 'Flashlight battery recharged to 100%.', lang)
+        );
       } else if (res.message) {
         setAdNotice(res.message);
       }
@@ -108,15 +124,17 @@ export const JournalModal: React.FC<JournalModalProps> = ({
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#1d2c2b] pb-3">
           <div>
             <h2 className="font-display text-xl font-semibold tracking-wide text-[#7fe0d0] sm:text-2xl">
-              Çanta, Nöbet Çizelgesi & Notlar
+              {tx('Çanta, Nöbet Çizelgesi & Notlar', 'Bag, Shift Schedule & Notes', lang)}
             </h2>
             <div className="font-mono-num mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[#8ba3a0]">
               <span>
-                Saat: <strong className="text-[#fde68a]">{hospitalTimeStr}</strong>{' '}
+                {tx('Saat:', 'Time:', lang)} <strong className="text-[#fde68a]">{hospitalTimeStr}</strong>{' '}
                 <span className="text-[#cbd5e1]">({dayPhaseLabel})</span>
               </span>
               <span>·</span>
-              <span>Gizli Kapı: {hiddenDoorsFound}/{hiddenDoorsTotal}</span>
+              <span>
+                {tx('Gizli Kapı:', 'Hidden Doors:', lang)} {hiddenDoorsFound}/{hiddenDoorsTotal}
+              </span>
             </div>
           </div>
 
@@ -126,65 +144,77 @@ export const JournalModal: React.FC<JournalModalProps> = ({
               className="flex items-center gap-1 rounded-lg border border-[#34d399]/50 bg-[#0c231b] px-2.5 py-1.5 text-xs font-semibold text-[#6ee7b7] hover:bg-[#123428]"
             >
               <Save className="h-3.5 w-3.5" />
-              <span>Oyunu Kaydet</span>
+              <span>{tx('Oyunu Kaydet', 'Save Game', lang)}</span>
             </button>
             <button
               onClick={() => onAdvanceHours(1)}
               className="flex items-center gap-1 rounded-lg border border-[#fbbf24]/50 bg-[#1f1a0c] px-2.5 py-1.5 text-xs font-semibold text-[#fde68a] hover:bg-[#2f2711]"
             >
               <Clock className="h-3.5 w-3.5" />
-              <span>+1 Saat</span>
+              <span>{tx('+1 Saat', '+1 Hour', lang)}</span>
             </button>
             <button
               onClick={() => onAdvanceHours(3)}
               className="flex items-center gap-1 rounded-lg border border-[#38bdf8]/45 bg-[#0c1a24] px-2.5 py-1.5 text-xs font-semibold text-[#bae6fd] hover:bg-[#132938]"
             >
               <Clock className="h-3.5 w-3.5" />
-              <span>+3 Saat</span>
+              <span>{tx('+3 Saat', '+3 Hours', lang)}</span>
             </button>
             {onWatchAdRecharge && (
               <button
                 type="button"
                 disabled={adBusy || flashlightBattery >= 100}
                 onClick={handleAdRecharge}
-                title="3 aşamalı ödüllü reklam sistemi: 1. video %33, 2. video %66, 3. video %100 pil şarjı sağlar"
+                title={tx(
+                  '3 aşamalı ödüllü reklam sistemi: 1. video %33, 2. video %66, 3. video %100 pil şarjı sağlar',
+                  '3-step rewarded ad system: 1st video grants 33%, 2nd 66%, 3rd 100% battery charge',
+                  lang
+                )}
                 className="flex items-center gap-1 rounded-lg border border-[#f59e0b]/55 bg-[#261a08] px-2.5 py-1.5 text-xs font-semibold text-[#fde68a] transition-colors hover:bg-[#38260c] disabled:opacity-50"
               >
                 <Tv className="h-3.5 w-3.5 text-[#fbbf24]" />
                 <Zap className="h-3 w-3 text-[#fde047]" />
                 <span>
                   {adBusy
-                    ? 'Yükleniyor...'
+                    ? tx('Yükleniyor...', 'Loading...', lang)
                     : flashlightBattery >= 100
-                    ? '✓ Pil Tam Dolu'
-                    : '📺 Reklam İzle (3 Aşama)'}
+                    ? tx('✓ Pil Tam Dolu', '✓ Battery Full', lang)
+                    : tx('📺 Reklam İzle (3 Aşama)', '📺 Watch Ad (3 Steps)', lang)}
                 </span>
               </button>
             )}
             <button
               type="button"
               onClick={() => setShowRefillAd(true)}
-              title="Can, su, enerji veya pili %50 kısmi doldurmak için 1 reklam izle (25 sn)"
+              title={tx(
+                'Can, su, enerji veya pili %50 kısmi doldurmak için 1 reklam izle (25 sn)',
+                'Watch 1 ad (25s) to partially refill health, water, energy, or battery by 50%',
+                lang
+              )}
               className="flex items-center gap-1 rounded-lg border border-[#34d399]/50 bg-[#0d2820] px-2.5 py-1.5 text-xs font-semibold text-[#6ee7b7] hover:bg-[#12382b]"
             >
               <Heart className="h-3.5 w-3.5 text-[#f87171]" />
               <Droplets className="h-3.5 w-3.5 text-[#38bdf8]" />
-              <span>Can/Su Doldur (1 Reklam)</span>
+              <span>{tx('Can/Su Doldur (1 Reklam)', 'Refill Health/Water (1 Ad)', lang)}</span>
             </button>
             <button
               type="button"
               disabled={craftingAdsWatched >= 2}
               onClick={() => setShowCraftingAd(true)}
-              title="Bazı eşyaları anında üretmek veya onarmak için 2 video reklam izle (her biri 25 sn)"
+              title={tx(
+                'Bazı eşyaları anında üretmek veya onarmak için 2 video reklam izle (her biri 25 sn)',
+                'Watch 2 video ads (25s each) to instantly craft or repair items',
+                lang
+              )}
               className="flex items-center gap-1 rounded-lg border border-[#38bdf8]/50 bg-[#0c222b] px-2.5 py-1.5 text-xs font-semibold text-[#bae6fd] hover:bg-[#12313d] disabled:opacity-50"
             >
               <Wrench className="h-3.5 w-3.5 text-[#38bdf8]" />
               <span>
                 {craftingAdsWatched === 0
-                  ? 'Anında Üret (2 Reklam · 0/2)'
+                  ? tx('Anında Üret (2 Reklam · 0/2)', 'Instant Craft (2 Ads · 0/2)', lang)
                   : craftingAdsWatched === 1
-                  ? 'Anında Üret (2 Reklam · 1/2)'
-                  : '✓ Anında Üretim Tamam'}
+                  ? tx('Anında Üret (2 Reklam · 1/2)', 'Instant Craft (2 Ads · 1/2)', lang)
+                  : tx('✓ Anında Üretim Tamam', '✓ Instant Craft Ready', lang)}
               </span>
             </button>
           </div>
@@ -213,22 +243,26 @@ export const JournalModal: React.FC<JournalModalProps> = ({
                 </span>
               </div>
               <div className="text-[11px] text-[#8ba3a0]">
-                {avatarInfo.label} · {outfitInfo.label}
+                {avatarLabel} · {outfitLabel}
               </div>
             </div>
           </div>
           <div className="rounded border border-[#2dd4bf]/30 bg-[#0b201f] px-2 py-1 text-[11px] font-semibold text-[#5eead4]">
-            Özellik: {traitInfo.label} ({traitInfo.desc})
+            {tx('Özellik:', 'Trait:', lang)} {traitLabel} ({traitDesc})
           </div>
         </div>
 
         {/* Kaçırılmaması Gereken Anahtarlar */}
         <div className="mb-5">
           <h3 className="text-sm font-semibold text-[#e2ecea]">
-            Kaçırılmaması Gereken Anahtarlar ({keys.filter((k) => k.found).length}/{keys.length})
+            {tx('Kaçırılmaması Gereken Anahtarlar', 'Essential Floor Keys', lang)} ({keys.filter((k) => k.found).length}/{keys.length})
           </h3>
           <p className="mt-0.5 text-xs text-[#839c99]">
-            Her kattaki gizli kapının arkasında saklıdır. 11. kattaki son teras tahliye kapısı için tamamı şarttır.
+            {tx(
+              'Her kattaki gizli kapının arkasında saklıdır. 11. kattaki son teras tahliye kapısı için tamamı şarttır.',
+              'Hidden behind each floor’s secret door. All keys are required for the final rooftop evacuation gate on Floor 11.',
+              lang
+            )}
           </p>
           <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
             {keys.map((k) => (
@@ -242,10 +276,10 @@ export const JournalModal: React.FC<JournalModalProps> = ({
               >
                 <div className="flex items-center justify-between text-xs font-semibold">
                   <span className={k.found ? 'text-[#5eead4]' : 'text-[#8ea3a0]'}>
-                    {k.found ? k.name : `Kat ${k.floor} · Gizli Anahtar`}
+                    {k.found ? k.name : tx(`Kat ${k.floor} · Gizli Anahtar`, `Floor ${k.floor} · Secret Key`, lang)}
                   </span>
                   <span className={`font-mono-num ${k.found ? 'text-[#4ade80]' : 'text-[#64748b]'}`}>
-                    {k.found ? 'ALINDI' : 'KAYIP'}
+                    {k.found ? tx('ALINDI', 'FOUND', lang) : tx('KAYIP', 'MISSING', lang)}
                   </span>
                 </div>
                 <div className="mt-1 text-[11px] text-[#758d8a]">{k.subtitle}</div>
@@ -258,10 +292,14 @@ export const JournalModal: React.FC<JournalModalProps> = ({
         <div className="mb-5 border-t border-[#1d2c2b] pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-[#e2ecea]">
-              Doktor & Hemşire Odaları ({collectedStaffCount}/{staffSchedules.length})
+              {tx('Doktor & Hemşire Odaları', 'Doctor & Nurse Rooms', lang)} ({collectedStaffCount}/{staffSchedules.length})
             </h3>
             <span className="text-[11px] text-[#839c99]">
-              Çıkma saatlerinde odaları boşalır; girip masalarından eşya/pil alabilirsin.
+              {tx(
+                'Çıkma saatlerinde odaları boşalır; girip masalarından eşya/pil alabilirsin.',
+                'Their rooms empty during break hours; slip inside to grab supplies/batteries from their desks.',
+                lang
+              )}
             </span>
           </div>
           <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -276,7 +314,7 @@ export const JournalModal: React.FC<JournalModalProps> = ({
               >
                 <div className="flex items-center justify-between gap-2 text-xs font-semibold">
                   <span className="text-[#e6f0ee]">
-                    {st.staffName} · Oda {st.roomNum}
+                    {st.staffName} · {tx(`Oda ${st.roomNum}`, `Room ${st.roomNum}`, lang)}
                   </span>
                   <span
                     className={`font-mono-num shrink-0 text-[11px] ${
@@ -287,13 +325,17 @@ export const JournalModal: React.FC<JournalModalProps> = ({
                         : 'text-[#fbbf24]'
                     }`}
                   >
-                    {st.itemFound ? 'EŞYA ALINDI' : st.isCurrentlyOut ? 'ODA BOŞ (GİR)' : 'ODADA'}
+                    {st.itemFound
+                      ? tx('EŞYA ALINDI', 'COLLECTED', lang)
+                      : st.isCurrentlyOut
+                      ? tx('ODA BOŞ (GİR)', 'EMPTY (ENTER)', lang)
+                      : tx('ODADA', 'OCCUPIED', lang)}
                   </span>
                 </div>
                 <div className="mt-1 flex items-center justify-between text-[11px] text-[#839c99]">
                   <span>{st.roleLabel}</span>
                   <span className="font-mono-num text-[#cbd5e1]">
-                    Çıkış: {formatHourRange(st.outStartHour, st.outEndHour)}
+                    {tx('Çıkış:', 'Break:', lang)} {formatHourRange(st.outStartHour, st.outEndHour)}
                   </span>
                 </div>
               </div>
@@ -306,10 +348,14 @@ export const JournalModal: React.FC<JournalModalProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-semibold text-[#e2ecea]">
-                5139 Kâğıtları & 6 Haneli Şifre ({foundPapersCount}/{papers5139.length})
+                {tx('5139 Kâğıtları & 6 Haneli Şifre', '5139 Papers & 6-Digit Code', lang)} ({foundPapersCount}/{papers5139.length})
               </h3>
               <p className="mt-0.5 text-[11px] text-[#839c99]">
-                Personel odalarındaki masalardan topladığın kâğıtlara tıklayıp tekrar okuyabilirsin.
+                {tx(
+                  'Personel odalarındaki masalardan topladığın kâğıtlara tıklayıp tekrar okuyabilirsin.',
+                  'Click any paper collected from staff desks to re-read it.',
+                  lang
+                )}
               </p>
             </div>
             <span className="font-mono-num rounded-md border border-[#fb7185]/40 bg-[#1f0b10] px-3 py-1 text-base font-bold tracking-widest text-[#fb7185]">
@@ -331,11 +377,11 @@ export const JournalModal: React.FC<JournalModalProps> = ({
                       <span className="truncate">{p.title}</span>
                     </div>
                     <div className="mt-0.5 truncate text-[11px] text-[#cbb89d]">
-                      Kat {p.floor} · Oda {p.roomNum} · {p.author}
+                      {tx(`Kat ${p.floor} · Oda ${p.roomNum}`, `Floor ${p.floor} · Room ${p.roomNum}`, lang)} · {p.author}
                     </div>
                   </div>
                   <span className="font-mono-num shrink-0 text-xs font-bold text-[#fde68a]">
-                    {p.cipherDigit !== undefined ? `[${p.cipherIndex! + 1}:${p.cipherDigit}]` : 'OKU'}
+                    {p.cipherDigit !== undefined ? `[${p.cipherIndex! + 1}:${p.cipherDigit}]` : tx('OKU', 'READ', lang)}
                   </span>
                 </button>
               ) : (
@@ -343,7 +389,11 @@ export const JournalModal: React.FC<JournalModalProps> = ({
                   key={p.id}
                   className="rounded-lg border border-[#1d2a29] bg-[#0c1213] px-3 py-2 text-xs text-[#6e8582]"
                 >
-                  Kat {p.floor} · Oda {p.roomNum}: Masa kâğıdı henüz okunmadı.
+                  {tx(
+                    `Kat ${p.floor} · Oda ${p.roomNum}: Masa kâğıdı henüz okunmadı.`,
+                    `Floor ${p.floor} · Room ${p.roomNum}: Desk paper not read yet.`,
+                    lang
+                  )}
                 </div>
               )
             )}
@@ -355,10 +405,19 @@ export const JournalModal: React.FC<JournalModalProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-semibold text-[#67e8f9]">
-                Kat 11 · Oda 5132 (Zaman Yankısı · 01:53) {hasEcho5132 ? '✓' : ''}
+                {tx(
+                  'Kat 11 · Oda 5132 (Zaman Yankısı · 01:53)',
+                  'Floor 11 · Room 5132 (Time Echo · 01:53)',
+                  lang
+                )}{' '}
+                {hasEcho5132 ? '✓' : ''}
               </h3>
               <p className="mt-0.5 text-[11px] text-[#839c99]">
-                5139’un karşısındaki lazer mühürlü oda. Güç Matrisi duvar ekranındaki 4 haneli şifreyi açar.
+                {tx(
+                  '5139’un karşısındaki lazer mühürlü oda. Güç Matrisi duvar ekranındaki 4 haneli şifreyi açar.',
+                  'Laser-sealed room across from 5139. The Power Matrix reveals the 4-digit code on the wall display.',
+                  lang
+                )}
               </p>
             </div>
             <span className="font-mono-num rounded-md border border-[#22d3ee]/40 bg-[#071820] px-3 py-1 text-base font-bold tracking-widest text-[#67e8f9]">
@@ -367,10 +426,22 @@ export const JournalModal: React.FC<JournalModalProps> = ({
           </div>
           <div className="mt-2 rounded-lg border border-[#1d2a29] bg-[#0c1315] px-3 py-2 text-xs text-[#a5c0bd]">
             {hasEcho5132
-              ? '5132 Zaman Yankısı Kristali & Kara Kutu (01:53) ele geçirildi! Yörünge sinyali bir sonraki güncellemeye kilitli.'
+              ? tx(
+                  '5132 Zaman Yankısı Kristali & Kara Kutu (01:53) ele geçirildi! Yörünge sinyali bir sonraki güncellemeye kilitli.',
+                  '5132 Time Echo Crystal & Black Box (01:53) acquired! Orbital signal locked.',
+                  lang
+                )
               : code5132Revealed
-              ? `Duvar ekranı aktif! 5132 Kara Kutu kodu: ${code5132Value}. Kriyo Halka kilidini de çözüp ortadaki terminale gir.`
-              : 'Önce Oda 5132’nin lazer prizma kapısını aç, ardından Batıdaki Güç Matrisi ile Doğu Halka kilidini çöz.'}
+              ? tx(
+                  `Duvar ekranı aktif! 5132 Kara Kutu kodu: ${code5132Value}. Kriyo Halka kilidini de çözüp ortadaki terminale gir.`,
+                  `Wall display active! 5132 Black Box code: ${code5132Value}. Also solve the Cryo Ring lock and enter it on the center terminal.`,
+                  lang
+                )
+              : tx(
+                  'Önce Oda 5132’nin lazer prizma kapısını aç, ardından Batıdaki Güç Matrisi ile Doğu Halka kilidini çöz.',
+                  'First unlock Room 5132’s laser prism door, then solve the West Power Matrix and East Ring lock.',
+                  lang
+                )}
           </div>
         </div>
 
@@ -378,7 +449,7 @@ export const JournalModal: React.FC<JournalModalProps> = ({
         <div className="mb-5 border-t border-[#1d2c2b] pt-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-[#e2ecea]">
-              Hastane PDA Kayıtları ({pdaFound.length}/4)
+              {tx('Hastane PDA Kayıtları', 'Hospital PDA Logs', lang)} ({pdaFound.length}/4)
             </h3>
           </div>
           <div className="mt-2 flex flex-col gap-1.5">
@@ -390,8 +461,12 @@ export const JournalModal: React.FC<JournalModalProps> = ({
                   className="rounded-lg border border-[#1d2a29] bg-[#0c1314] px-3 py-2 text-xs text-[#9cb4b1]"
                 >
                   {found
-                    ? clue.text
-                    : `Kat ${clue.floor} (${clue.roomName}): Henüz okunmadı.`}
+                    ? translateHospitalText(clue.text, lang)
+                    : tx(
+                        `Kat ${clue.floor} (${clue.roomName}): Henüz okunmadı.`,
+                        `Floor ${clue.floor} (${translateHospitalText(clue.roomName, lang)}): Not read yet.`,
+                        lang
+                      )}
                 </div>
               );
             })}
@@ -404,10 +479,15 @@ export const JournalModal: React.FC<JournalModalProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-semibold text-[#a7f3d0]">
-                  3 Milyar Yıl Sonra · Bodrum Şifreleri {worldsMerged ? '(BİRLEŞTİRİLDİ ✓)' : ''}
+                  {tx('3 Milyar Yıl Sonra · Bodrum Şifreleri', '3 Billion Years Later · Basement Codes', lang)}{' '}
+                  {worldsMerged ? tx('(BİRLEŞTİRİLDİ ✓)', '(MERGED ✓)', lang) : ''}
                 </h3>
                 <p className="mt-0.5 text-[11px] text-[#7fb5a6]">
-                  Çıkış geçidi için 3 şifre parçası + Zaman Çekirdeği + Gizli Sığınak Anahtarı gerekir.
+                  {tx(
+                    'Çıkış geçidi için 3 şifre parçası + Zaman Çekirdeği + Gizli Sığınak Anahtarı gerekir.',
+                    'Requires 3 code segments + Time Core + Secret Bunker Key for the exit portal.',
+                    lang
+                  )}
                 </p>
               </div>
               <span className="font-mono-num rounded-md border border-[#34d399]/40 bg-[#081d18] px-3 py-1 text-base font-bold tracking-widest text-[#34d399]">
@@ -431,21 +511,23 @@ export const JournalModal: React.FC<JournalModalProps> = ({
                     </span>
                   </div>
                   <div className="mt-0.5 text-[11px] opacity-85">
-                    {bc.found ? `Doğrulanan kod parçası: ${bc.codePart}` : 'Bodrum bölmelerinde keşfedilmeyi bekliyor.'}
+                    {bc.found
+                      ? tx(`Doğrulanan kod parçası: ${bc.codePart}`, `Verified code segment: ${bc.codePart}`, lang)
+                      : tx('Bodrum bölmelerinde keşfedilmeyi bekliyor.', 'Waiting to be discovered in the basement sectors.', lang)}
                   </div>
                 </div>
               ))}
               <div className="rounded-lg border border-[#1d2a29] bg-[#0c1314] px-3 py-2 text-xs text-[#9cb4b1]">
                 <div className="flex items-center justify-between font-semibold">
-                  <span>Zaman Çekirdeği (Bölme B)</span>
+                  <span>{tx('Zaman Çekirdeği (Bölme B)', 'Time Core (Sector B)', lang)}</span>
                   <span className={basementCoreFound ? 'text-[#4ade80]' : 'text-[#fbbf24]'}>
-                    {basementCoreFound ? 'ALINDI' : 'EKSİK'}
+                    {basementCoreFound ? tx('ALINDI', 'FOUND', lang) : tx('EKSİK', 'MISSING', lang)}
                   </span>
                 </div>
                 <div className="mt-1 flex items-center justify-between font-semibold">
-                  <span>Gizli Sığınak Anahtarı (Bölme C)</span>
+                  <span>{tx('Gizli Sığınak Anahtarı (Bölme C)', 'Secret Bunker Key (Sector C)', lang)}</span>
                   <span className={basementHiddenKeyFound ? 'text-[#4ade80]' : 'text-[#fbbf24]'}>
-                    {basementHiddenKeyFound ? 'ALINDI' : 'EKSİK'}
+                    {basementHiddenKeyFound ? tx('ALINDI', 'FOUND', lang) : tx('EKSİK', 'MISSING', lang)}
                   </span>
                 </div>
               </div>
@@ -455,9 +537,9 @@ export const JournalModal: React.FC<JournalModalProps> = ({
 
         {/* Asansör Erişimleri */}
         <div className="border-t border-[#1d2c2b] pt-3 text-xs text-[#8ba3a0]">
-          Açık Asansör Katları:{' '}
+          {tx('Açık Asansör Katları:', 'Unlocked Elevator Floors:', lang)}{' '}
           <span className="font-mono-num text-[#7fe0d0]">
-            {unlockedFloors.map((f) => `Kat ${f}`).join(' · ')}
+            {unlockedFloors.map((f) => tx(`Kat ${f}`, `Floor ${f}`, lang)).join(' · ')}
           </span>
         </div>
 
@@ -466,7 +548,7 @@ export const JournalModal: React.FC<JournalModalProps> = ({
             onClick={onClose}
             className="rounded-lg border border-[#2d4240] bg-[#0e1718] px-5 py-2 text-sm font-medium text-[#b8cac7] hover:text-white"
           >
-            Kapat
+            {tx('Kapat', 'Close', lang)}
           </button>
         </div>
       </div>
@@ -477,7 +559,13 @@ export const JournalModal: React.FC<JournalModalProps> = ({
           onClose={() => setShowRefillAd(false)}
           onReward={() => {
             setShowRefillAd(false);
-            setAdNotice('1 reklam izlendi (25+ sn): Can, su, enerji ve pil durumu %50 kısmi oranda dolduruldu.');
+            setAdNotice(
+              tx(
+                '1 reklam izlendi (25+ sn): Can, su, enerji ve pil durumu %50 kısmi oranda dolduruldu.',
+                '1 ad watched (25+ sec): Health, water, energy, and battery partially refilled by 50%.',
+                lang
+              )
+            );
           }}
         />
       )}
@@ -491,9 +579,21 @@ export const JournalModal: React.FC<JournalModalProps> = ({
             setCraftingAdsWatched(nextWatched);
             if (nextWatched >= 2) {
               setShowCraftingAd(false);
-              setAdNotice('2 video reklam izlendi (25+ sn): Seçilen eşya/sığınak parçası beklemeden anında üretildi!');
+              setAdNotice(
+                tx(
+                  '2 video reklam izlendi (25+ sn): Seçilen eşya/sığınak parçası beklemeden anında üretildi!',
+                  '2 video ads watched (25+ sec): Selected item/bunker part crafted instantly without waiting!',
+                  lang
+                )
+              );
             } else {
-              setAdNotice('1. video reklam tamamlandı (25+ sn). Ödülü tamamlamak için 1 reklam daha izle.');
+              setAdNotice(
+                tx(
+                  '1. video reklam tamamlandı (25+ sn). Ödülü tamamlamak için 1 reklam daha izle.',
+                  '1st video ad completed (25+ sec). Watch 1 more ad to claim the reward.',
+                  lang
+                )
+              );
             }
           }}
         />
