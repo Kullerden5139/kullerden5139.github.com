@@ -53,17 +53,22 @@ jobs:
           ./gradlew assembleDebug
           ./gradlew bundleRelease
 
+      - name: Rename and Prepare APK and AAB
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/Kullerden-v1.0.${{ github.run_number }}.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab android/app/build/outputs/bundle/release/Kullerden-PlayStore-v1.0.${{ github.run_number }}.aab
+
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Kullerden-APK-v1.0.${{ github.run_number }}
+          path: android/app/build/outputs/apk/debug/Kullerden-v1.0.${{ github.run_number }}.apk
 
       - name: Upload Release AAB Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: app-release
-          path: android/app/build/outputs/bundle/release/app-release.aab
+          name: Kullerden-AAB-v1.0.${{ github.run_number }}
+          path: android/app/build/outputs/bundle/release/Kullerden-PlayStore-v1.0.${{ github.run_number }}.aab
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
