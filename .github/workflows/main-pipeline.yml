@@ -1,4 +1,4 @@
-name: Android Build Pipeline
+name: Android Build & Release Pipeline
 
 on:
   push:
@@ -9,67 +9,68 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v3
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v3
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v3
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: '24'
 
       - name: Install Dependencies & Build Web
         run: |
-          npm install
-          npm run build
+          npm install --legacy-peer-deps
+          VITE_APP_VERSION=${{ github.run_number }} npm run build
 
-      - name: Ensure Valid Launcher PNG Icons via Python
+      - name: Sync Capacitor
         run: |
-          python3 -c '
-          import os, struct, zlib
+          npx cap sync android
 
-          def create_png(width, height, path):
-              def chunk(type_str, data):
-                  return struct.pack(">I", len(data)) + type_str + data + struct.pack(">I", zlib.crc32(type_str + data) & 0xffffffff)
-              
-              raw = bytearray()
-              for y in range(height):
-                  raw.append(0)
-                  for x in range(width):
-                      dx, dy = x - width / 2, y - height / 2
-                      if (dx*dx + dy*dy) < (width * 0.44)**2:
-                          raw.extend(b"Üdÿ")
-                      else:
-                          raw.extend(b"ÿ")
-              
-              compressed = zlib.compress(bytes(raw), 9)
-              png = b"PNG
-
-"
-              png += chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
-              png += chunk(b"IDAT", compressed)
-              png += chunk(b"IEND", b"")
-              
-              os.makedirs(os.path.dirname(path), exist_ok=True)
-              with open(path, "wb") as f:
-                  f.write(png)
-
-          sizes = {"mipmap-mdpi": 48, "mipmap-hdpi": 72, "mipmap-xhdpi": 96, "mipmap-xxhdpi": 144, "mipmap-xxxhdpi": 192}
-          for folder, sz in sizes.items():
-              d = os.path.join("android/app/src/main/res", folder)
-              for name in ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"]:
-                  create_png(sz, sz, os.path.join(d, name))
-          print("Python successfully verified/re-generated all mipmap PNG icons.")
-          '
-
-      - name: Build Android Release AAB / APK
-        cd android
+      - name: Generate Launcher PNG Icons
         run: |
+          python3 generate_icons.py
+
+      - name: Build Android APK and AAB
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          cd android
           chmod +x gradlew
+          ./gradlew assembleDebug
           ./gradlew bundleRelease
+
+      - name: Upload Debug APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload Release AAB Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release
+          path: android/app/build/outputs/bundle/release/app-release.aab
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v3
+
+      - name: Upload Landing Page Artifact
+        uses: actions/upload-pages-artifact@v2
+        with:
+          path: landing-page
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v2
