@@ -10,11 +10,8 @@ def create_png(width, height, path):
     for y in range(height):
         raw.append(0)
         for x in range(width):
-            dx, dy = x - width / 2, y - height / 2
-            if (dx*dx + dy*dy) < (width * 0.44)**2:
-                raw.extend(b"\xdc\x64\x1e\xff")
-            else:
-                raw.extend(b"\x0f\x14\x1c\xff")
+            # Dark atmospheric background for splash screens (RGB: 15, 20, 28)
+            raw.extend(b"\x0f\x14\x1c\xff")
     
     compressed = zlib.compress(bytes(raw), 9)
     png = b"\x89PNG\r\n\x1a\n"
@@ -26,7 +23,8 @@ def create_png(width, height, path):
     with open(path, "wb") as f:
         f.write(png)
 
-sizes = {
+# 1. Generate Mipmap Launcher Icons
+sizes_mipmap = {
     "mipmap-mdpi": 48,
     "mipmap-hdpi": 72,
     "mipmap-xhdpi": 96,
@@ -34,9 +32,25 @@ sizes = {
     "mipmap-xxxhdpi": 192
 }
 
-for folder, sz in sizes.items():
+for folder, sz in sizes_mipmap.items():
     d = os.path.join("android/app/src/main/res", folder)
     for name in ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"]:
         create_png(sz, sz, os.path.join(d, name))
 
-print("generate_icons.py successfully created all mipmap launcher PNG icons.")
+# 2. Generate Splash PNGs for all drawable folders
+# Standard splash dimensions (portrait and landscape variants)
+drawable_folders = [
+    "drawable",
+    "drawable-port-mdpi", "drawable-port-hdpi", "drawable-port-xhdpi", "drawable-port-xxhdpi", "drawable-port-xxxhdpi",
+    "drawable-land-mdpi", "drawable-land-hdpi", "drawable-land-xhdpi", "drawable-land-xxhdpi", "drawable-land-xxxhdpi"
+]
+
+for folder in drawable_folders:
+    d = os.path.join("android/app/src/main/res", folder)
+    if "land" in folder:
+        w, h = 960, 640
+    else:
+        w, h = 640, 960
+    create_png(w, h, os.path.join(d, "splash.png"))
+
+print("generate_icons.py successfully created valid PNG icons and splash screens.")
