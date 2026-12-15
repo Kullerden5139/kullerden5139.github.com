@@ -10,7 +10,7 @@ def create_png(width, height, path):
     for y in range(height):
         raw.append(0)
         for x in range(width):
-            # Dark atmospheric background for splash screens (RGB: 15, 20, 28)
+            # Dark atmospheric background (RGB: 15, 20, 28)
             raw.extend(b"\x0f\x14\x1c\xff")
     
     compressed = zlib.compress(bytes(raw), 9)
@@ -23,34 +23,34 @@ def create_png(width, height, path):
     with open(path, "wb") as f:
         f.write(png)
 
-# 1. Generate Mipmap Launcher Icons
-sizes_mipmap = {
-    "mipmap-mdpi": 48,
-    "mipmap-hdpi": 72,
-    "mipmap-xhdpi": 96,
-    "mipmap-xxhdpi": 144,
-    "mipmap-xxxhdpi": 192
-}
+# Scan android/app/src/main/res recursively using os.walk
+res_dir = "android/app/src/main/res"
+target_files = {"ic_launcher.png": 192, "ic_launcher_round.png": 192, "ic_launcher_foreground.png": 192, "splash.png": 640}
 
-for folder, sz in sizes_mipmap.items():
-    d = os.path.join("android/app/src/main/res", folder)
-    for name in ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"]:
-        create_png(sz, sz, os.path.join(d, name))
+count = 0
+if os.path.exists(res_dir):
+    for root, dirs, files in os.walk(res_dir):
+        for file in files:
+            if file in target_files:
+                path = os.path.join(root, file)
+                # determine appropriate dimension based on folder or filename
+                if "land" in root:
+                    w, h = 960, 640
+                elif "mdpi" in root:
+                    w, h = (48 if "mipmap" in root else 320), (48 if "mipmap" in root else 480)
+                elif "hdpi" in root:
+                    w, h = (72 if "mipmap" in root else 480), (72 if "mipmap" in root else 720)
+                elif "xhdpi" in root:
+                    w, h = (96 if "mipmap" in root else 640), (96 if "mipmap" in root else 960)
+                elif "xxhdpi" in root:
+                    w, h = (144 if "mipmap" in root else 960), (144 if "mipmap" in root else 1440)
+                elif "xxxhdpi" in root:
+                    w, h = (192 if "mipmap" in root else 1280), (192 if "mipmap" in root else 1920)
+                else:
+                    w, h = target_files[file], target_files[file]
 
-# 2. Generate Splash PNGs for all drawable folders
-# Standard splash dimensions (portrait and landscape variants)
-drawable_folders = [
-    "drawable",
-    "drawable-port-mdpi", "drawable-port-hdpi", "drawable-port-xhdpi", "drawable-port-xxhdpi", "drawable-port-xxxhdpi",
-    "drawable-land-mdpi", "drawable-land-hdpi", "drawable-land-xhdpi", "drawable-land-xxhdpi", "drawable-land-xxxhdpi"
-]
+                create_png(w, h, path)
+                print(f"Updated valid PNG: {path} ({w}x{h})")
+                count += 1
 
-for folder in drawable_folders:
-    d = os.path.join("android/app/src/main/res", folder)
-    if "land" in folder:
-        w, h = 960, 640
-    else:
-        w, h = 640, 960
-    create_png(w, h, os.path.join(d, "splash.png"))
-
-print("generate_icons.py successfully created valid PNG icons and splash screens.")
+print(f"generate_icons.py successfully scanned and updated {count} image files across res/ directories.")
