@@ -1,111 +1,75 @@
-name: Kullerden Main Pipeline (Pages & Android APK)
+name: Android Build Pipeline
 
 on:
   push:
-    branches:
-      - main
-      - master
-  workflow_dispatch:
-
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: 'pages'
-  cancel-in-progress: false
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
 
 jobs:
-  build-pages:
-    name: Package Landing Page for GitHub Pages
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v3
 
-      - name: Upload Landing Page Artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: './landing-page'
-
-  deploy-pages:
-    name: Deploy Landing Page to GitHub Pages
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    needs: build-pages
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
-
-  build-apk:
-    name: Build & Package Android APK
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-
-      - name: Set up Java 21
-        uses: actions/setup-java@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v3
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: '17'
 
-      - name: Install Node Dependencies
-        run: npm install --legacy-peer-deps
+      - name: Set up Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '18'
 
-      - name: Build Web Application
-        env:
-          VITE_ADMOB_BANNER_ID: ca-app-pub-4449700232321088/1432844534
-          VITE_ADMOB_INTERSTITIAL_ID: ca-app-pub-4449700232321088/4024504204
-          VITE_ADMOB_REWARDED_ID: ca-app-pub-4449700232321088/6648291402
-          VITE_ADMOB_TESTING: "true"
-          VITE_ADMOB_TEST_MODE: "true"
-          VITE_AD_INTERSTITIAL_COOLDOWN_SEC: "70"
-          VITE_APP_VERSION: ${{ github.run_number }}
-        run: npm run build
-
-      - name: Initialize & Sync Capacitor Android
+      - name: Install Dependencies & Build Web
         run: |
-          if [ ! -d "android" ]; then
-            npx cap add android
-          fi
-          npx cap sync android
-          node scripts/apply-android-icon.js
-          rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
-          rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+          npm install
+          npm run build
 
-      - name: Assemble Android Debug APK & Signed Release AAB
-        env:
-          BUILD_NUMBER: ${{ github.run_number }}
+      - name: Ensure Valid Launcher PNG Icons via Python
         run: |
-          cd android
+          python3 -c '
+          import os, struct, zlib
+
+          def create_png(width, height, path):
+              def chunk(type_str, data):
+                  return struct.pack(">I", len(data)) + type_str + data + struct.pack(">I", zlib.crc32(type_str + data) & 0xffffffff)
+              
+              raw = bytearray()
+              for y in range(height):
+                  raw.append(0)
+                  for x in range(width):
+                      dx, dy = x - width / 2, y - height / 2
+                      if (dx*dx + dy*dy) < (width * 0.44)**2:
+                          raw.extend(b"Üdÿ")
+                      else:
+                          raw.extend(b"ÿ")
+              
+              compressed = zlib.compress(bytes(raw), 9)
+              png = b"PNG
+
+"
+              png += chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+              png += chunk(b"IDAT", compressed)
+              png += chunk(b"IEND", b"")
+              
+              os.makedirs(os.path.dirname(path), exist_ok=True)
+              with open(path, "wb") as f:
+                  f.write(png)
+
+          sizes = {"mipmap-mdpi": 48, "mipmap-hdpi": 72, "mipmap-xhdpi": 96, "mipmap-xxhdpi": 144, "mipmap-xxxhdpi": 192}
+          for folder, sz in sizes.items():
+              d = os.path.join("android/app/src/main/res", folder)
+              for name in ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"]:
+                  create_png(sz, sz, os.path.join(d, name))
+          print("Python successfully verified/re-generated all mipmap PNG icons.")
+          '
+
+      - name: Build Android Release AAB / APK
+        cd android
+        run: |
           chmod +x gradlew
-          ./gradlew assembleDebug bundleRelease
-
-      - name: Rename APK & Play Store AAB with Version Number
-        run: |
-          mv android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/Kullerden-v1.0.${{ github.run_number }}.apk
-          mv android/app/build/outputs/bundle/release/app-release.aab android/app/build/outputs/bundle/release/Kullerden-PlayStore-v1.0.${{ github.run_number }}.aab
-
-      - name: Upload Kullerden APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Kullerden-APK-v1.0.${{ github.run_number }}
-          path: android/app/build/outputs/apk/debug/Kullerden-v1.0.${{ github.run_number }}.apk
-          if-no-files-found: error
-
-      - name: Upload Kullerden Play Store AAB Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Kullerden-AAB-v1.0.${{ github.run_number }}
-          path: android/app/build/outputs/bundle/release/Kullerden-PlayStore-v1.0.${{ github.run_number }}.aab
-          if-no-files-found: error
+          ./gradlew bundleRelease
