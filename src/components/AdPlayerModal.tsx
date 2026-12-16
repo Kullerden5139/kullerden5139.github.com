@@ -15,9 +15,12 @@ export const AdPlayerModal: React.FC<AdPlayerModalProps> = ({
   onClose,
 }) => {
   const [lang] = useAppLang();
-  const [timeLeft, setTimeLeft] = useState(25);
+  const [timeLeft, setTimeLeft] = useState(7);
   const [canClaim, setCanClaim] = useState(false);
   const [nativeAttempted, setNativeAttempted] = useState(false);
+
+  const isDeathRevive =
+    reason === 'k3d_death_revive' || reason === 'k3d_revive' || reason === 'revive';
 
   useEffect(() => {
     // Try native AdMob rewarded video if available
@@ -45,10 +48,10 @@ export const AdPlayerModal: React.FC<AdPlayerModalProps> = ({
     return () => clearInterval(timer);
   }, [nativeAttempted, reason]);
 
-  const progressPct = ((25 - timeLeft) / 25) * 100;
+  const progressPct = ((7 - timeLeft) / 7) * 100;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/92 p-4 backdrop-blur-md animate-fadeIn">
+    <div className="fixed inset-0 z-[11000] flex items-center justify-center bg-black/92 p-4 backdrop-blur-md animate-fadeIn">
       <div className="relative flex w-full max-w-md flex-col overflow-hidden rounded-2xl border-2 border-[#f59e0b]/75 bg-[#0a0f12] p-5 text-[#f1f5f9] shadow-[0_0_50px_rgba(245,158,11,0.4)]">
         {/* Top Header */}
         <div className="flex items-center justify-between border-b border-[#223035] pb-3">
@@ -58,10 +61,12 @@ export const AdPlayerModal: React.FC<AdPlayerModalProps> = ({
             </div>
             <div>
               <div className="text-xs font-bold tracking-wider text-[#fde68a] uppercase">
-                {tx('Sponsorlu Ödüllü Video Reklam', 'Sponsored Rewarded Video Ad', lang)}
+                {isDeathRevive
+                  ? tx('❤️ Canlanma Reklamı · Google AdMob', '❤️ Revive Ad · Google AdMob', lang)
+                  : tx('Sponsorlu Ödüllü Video Reklam', 'Sponsored Rewarded Video Ad', lang)}
               </div>
               <div className="text-[10px] text-[#94a3b8]">
-                {tx('Küllerden 5139 · Google AdMob', 'From the Ashes 5139 · Google AdMob', lang)}
+                {tx('Küllerden 5139 · Ödüllü Video', 'From the Ashes 5139 · Rewarded Video', lang)}
               </div>
             </div>
           </div>
@@ -79,23 +84,31 @@ export const AdPlayerModal: React.FC<AdPlayerModalProps> = ({
               <Play className="h-6 w-6 fill-current" />
             </div>
             <div className="mt-3 font-display text-sm font-bold tracking-wide text-[#fed7aa] sm:text-base">
-              {reason === 'puzzle_skip'
-                ? tx('Bulmaca İpucu & Çözüm Videosu', 'Puzzle Hint & Solution Video', lang)
+              {isDeathRevive
+                ? tx('Öldüğün Yerde Yeniden Canlanma Videosu', 'Respawn on Spot Rewarded Video', lang)
+                : reason === 'puzzle_skip' || reason === 'k3d_puzzle_hint' || reason === 'puzzle_hint'
+                ? tx('Bulmaca İpucu Videosu', 'Puzzle Hint Video', lang)
                 : reason === 'crafting'
                 ? tx('Anında Üretim & Ekipman Videosu', 'Instant Craft & Gear Video', lang)
                 : tx('Sığınak Can / Su / Pil Yenileme Videosu', 'Bunker Health / Water / Battery Refill Video', lang)}
             </div>
             <p className="mt-1 max-w-[280px] text-[11px] leading-relaxed text-[#94a3b8]">
-              {reason === 'puzzle_skip'
+              {isDeathRevive
                 ? tx(
-                    'Bu videoyu en az 25 saniye izleyerek sıradaki ipucunu veya çözüm adımını anında açabilirsin.',
-                    'Watch this video for at least 25 seconds to instantly unlock the next hint or solution step.',
+                    'Bu videoyu izleyerek öldüğün yerde tüm can, yemek ve suyun %100 dolu olarak anında hayata dön!',
+                    'Watch this video to respawn right where you died with full health, food, and water!',
+                    lang
+                  )
+                : reason === 'puzzle_skip' || reason === 'k3d_puzzle_hint' || reason === 'puzzle_hint'
+                ? tx(
+                    'Bu videoyu izleyerek sıradaki ipucunu görsel ve yazılı olarak açabilirsin.',
+                    'Watch this video to unlock the next visual and written hint.',
                     lang
                   )
                 : reason === 'crafting'
                 ? tx(
-                    '2 video izleyerek eşyayı beklemeden anında üretebilirsin.',
-                    'Watch 2 videos to craft the item instantly without waiting.',
+                    'Video izleyerek eşyayı beklemeden anında üretebilirsin.',
+                    'Watch video to craft the item instantly without waiting.',
                     lang
                   )
                 : tx(
@@ -133,7 +146,9 @@ export const AdPlayerModal: React.FC<AdPlayerModalProps> = ({
             <Sparkles className="h-4 w-4" />
             <span>
               {canClaim
-                ? tx('✓ Ödülü Al ve Devam Et', '✓ Claim Reward & Continue', lang)
+                ? isDeathRevive
+                  ? tx('❤️ Olduğun Yerde Canlan', '❤️ Respawn on Spot', lang)
+                  : tx('✓ Ödülü Al ve Devam Et', '✓ Claim Reward & Continue', lang)
                 : tx(`Reklam İzleniyor... (${timeLeft}s)`, `Watching Ad... (${timeLeft}s)`, lang)}
             </span>
           </button>

@@ -776,7 +776,7 @@ function solveRings(rings: number[], ringCount: number): number[] | null {
   return null;
 }
 
-function solveLightsOut(grid: boolean[][]): [number, number] | null {
+function solveLightsOutAll(grid: boolean[][]): Array<[number, number]> {
   const n = grid.length;
   const size = n * n;
   const M: number[][] = Array.from({ length: size }, () => Array(size + 1).fill(0));
@@ -823,13 +823,18 @@ function solveLightsOut(grid: boolean[][]): [number, number] | null {
     }
     lead++;
   }
+  const moves: Array<[number, number]> = [];
   for (let col = 0; col < size; col++) {
     const pr = pivotRow[col];
     if (pr !== -1 && M[pr][size] === 1) {
-      return [Math.floor(col / n), col % n];
+      moves.push([Math.floor(col / n), col % n]);
     }
   }
-  return null;
+  return moves;
+}
+
+function solveLightsOut(grid: boolean[][]): [number, number] | null {
+  return solveLightsOutAll(grid)[0] ?? null;
 }
 
 function solveLabSynthesis(current: number[]): number[] | null {
@@ -980,11 +985,15 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
   const variant = puzzle.variant ?? 0;
   const psychTarget = puzzle.expectedDial ?? PSYCH_DIAL_ANSWER;
   const [statusMsg, setStatusMsg] = useState('');
-  const [hintText, setHintText] = useState('');
+  const [unlockedHints, setUnlockedHints] = useState<string[]>([]);
   const [solvedAnim, setSolvedAnim] = useState(false);
   const [adBusy] = useState(false);
   const [adWatchedCount, setAdWatchedCount] = useState<number>(0);
   const [showAdPlayer, setShowAdPlayer] = useState(false);
+
+  const pushHint = useCallback((text: string) => {
+    setUnlockedHints((prev) => [...prev, text]);
+  }, []);
 
   const triggerSuccess = useCallback(
     (msg?: string) => {
@@ -1129,11 +1138,11 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
     const next = pipeGrid.map((c, i) => (i === idx ? { ...c, rot: (c.rot + 1) % 4 } : c));
     setPipeGrid(next);
     onSound('pipe', 310 + next[idx].rot * 75);
-    if (suggestedPipeIdx !== null) {
-      const nextStep = solvePipeStep(next, pipeSize);
-      setSuggestedPipeIdx(nextStep?.idx ?? null);
+    const nextFlow = computePipeFlow(next, pipeSize);
+    if (suggestedPipeIdx === idx && nextFlow.pressurized[idx]) {
+      setSuggestedPipeIdx(null);
     }
-    if (computePipeFlow(next, pipeSize).solved) {
+    if (nextFlow.solved) {
       setSuggestedPipeIdx(null);
       triggerSuccess(tx('Boru hattı basınçla bağlandı!', 'Pipe network pressurized and connected!', lang));
     }
@@ -1144,9 +1153,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
     if (d === 'C') {
       setDigits('');
       setStatusMsg('');
-      if (puzzle.expectedCode) {
-        setSuggestedDigit(puzzle.expectedCode[0]);
-      }
+      setSuggestedDigit(null);
       onSound('digit', 320);
       return;
     }
@@ -1164,9 +1171,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
           )
         );
         setDigits('');
-        if (puzzle.expectedCode) {
-          setSuggestedDigit(puzzle.expectedCode[0]);
-        }
+        setSuggestedDigit(null);
       }
       return;
     }
@@ -1175,7 +1180,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
       setDigits(next);
       onSound('digit', 520 + Number(d) * 28);
       if (suggestedDigit !== null) {
-        setSuggestedDigit(puzzle.expectedCode?.[next.length] ?? null);
+        setSuggestedDigit(null);
       }
       if (next.length === expectedLen && next === puzzle.expectedCode) {
         setSuggestedDigit(null);
@@ -1197,13 +1202,16 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
     }
     setDialValues(next);
     onSound('gear', 380 + idx * 75);
-    if (suggestedDialIdx !== null) {
+    if (suggestedDialIdx === idx) {
       if (puzzle.kind === 'psych_dial') {
-        const mis = next.findIndex((v, i) => v !== psychTarget[i]);
-        setSuggestedDialIdx(mis !== -1 ? mis : null);
+        if (next[idx] === psychTarget[idx]) {
+          setSuggestedDialIdx(null);
+        }
       } else if (puzzle.kind === 'coupled_gears') {
         const sol = solveCoupledGears(next, gearCount);
-        setSuggestedDialIdx(sol && sol.length > 0 ? sol[0] : null);
+        if (!sol || sol[0] !== idx) {
+          setSuggestedDialIdx(null);
+        }
       }
     }
     if (puzzle.kind === 'coupled_gears' && next.every((v) => v === 3)) {
@@ -1222,9 +1230,11 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
     setRings(next);
     setStatusMsg('');
     onSound('gear', 350 + idx * 65);
-    if (suggestedRingIdx !== null) {
+    if (suggestedRingIdx === idx) {
       const sol = solveRings(next, ringCount);
-      setSuggestedRingIdx(sol && sol.length > 0 ? sol[0] : null);
+      if (!sol || sol[0] !== idx) {
+        setSuggestedRingIdx(null);
+      }
     }
     if (next.every((v) => v === 0)) {
       setSuggestedRingIdx(null);
@@ -1252,15 +1262,13 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
     setStatusMsg('');
     onSound('click', nextMirror ? 540 : 320);
 
-    if (suggestedLaserCell !== null) {
-      const sol = LASER_CANONICAL_SOLUTIONS[variant] ?? LASER_CANONICAL_SOLUTIONS[0];
-      const targetKey = Object.keys(sol).find((k) => nextMap[k] !== sol[k]);
-      if (targetKey) {
-        const [tr, tc] = targetKey.split(',').map(Number);
-        setSuggestedLaserCell({ r: tr, c: tc, mirror: sol[targetKey] });
-      } else {
-        setSuggestedLaserCell(null);
-      }
+    if (
+      suggestedLaserCell !== null &&
+      suggestedLaserCell.r === r &&
+      suggestedLaserCell.c === c &&
+      nextMap[key] === suggestedLaserCell.mirror
+    ) {
+      setSuggestedLaserCell(null);
     }
 
     if (traceLaserBeam(laserBoard, nextMap).solved) {
@@ -1291,9 +1299,8 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
     setStatusMsg('');
     onSound('pipe', 420 + (r * matrixSize + c) * 14);
 
-    if (suggestedMatrixCell !== null) {
-      const nextCell = solveLightsOut(next);
-      setSuggestedMatrixCell(nextCell);
+    if (suggestedMatrixCell !== null && suggestedMatrixCell[0] === r && suggestedMatrixCell[1] === c) {
+      setSuggestedMatrixCell(null);
     }
 
     if (next.every((row) => row.every(Boolean))) {
@@ -1318,10 +1325,8 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
     setStatusMsg('');
     onSound('gear', nextZone === 'right' ? 500 : nextZone === 'left' ? 410 : 300);
 
-    if (suggestedWeight !== null) {
-      const sol = BALANCE_CANONICAL_SOLUTIONS[Math.min(variant, BALANCE_CANONICAL_SOLUTIONS.length - 1)];
-      const mismatchIdx = sol.findIndex((z, i) => next[i] !== z);
-      setSuggestedWeight(mismatchIdx !== -1 ? { idx: mismatchIdx, target: sol[mismatchIdx] } : null);
+    if (suggestedWeight !== null && suggestedWeight.idx === idx && nextZone === suggestedWeight.target) {
+      setSuggestedWeight(null);
     }
 
     let leftExtra = 0;
@@ -1354,9 +1359,11 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
     setStatusMsg('');
     onSound('pipe', 390 + idx * 55 + next[idx] * 25);
 
-    if (suggestedLabIdx !== null) {
+    if (suggestedLabIdx === idx) {
       const sol = solveLabSynthesis(next);
-      setSuggestedLabIdx(sol && sol.length > 0 ? sol[0] : null);
+      if (!sol || sol[0] !== idx) {
+        setSuggestedLabIdx(null);
+      }
     }
 
     if (next.every((v, i) => v === LAB_SYNTHESIS_TARGETS[i])) {
@@ -1428,27 +1435,8 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
       return;
     }
 
-    if (suggestedArrow !== null) {
-      const nextOpt = solveOptimalArrowMove(next, arrowCountEach);
-      setSuggestedArrow(nextOpt);
-      if (nextOpt !== null) {
-        const arrowSym = next[nextOpt] === 'R' ? '▶' : '◀';
-        setHintText(
-          tx(
-            `${nextOpt + 1}. yuvadaki "${arrowSym}" okuna tıkla`,
-            `Click the "${arrowSym}" arrow in slot #${nextOpt + 1}`,
-            lang
-          )
-        );
-      } else {
-        setHintText(
-          tx(
-            'Tıkandın! Lütfen "Baştan Başla" butonuna bas.',
-            'Dead end! Press the "Restart" button.',
-            lang
-          )
-        );
-      }
+    if (suggestedArrow === idx) {
+      setSuggestedArrow(null);
     }
   };
 
@@ -1499,9 +1487,8 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
       setBoltPositions(next);
       onSound('gear', b.target ? 540 : 340 + selectedBolt * 22);
 
-      if (suggestedBoltMove !== null) {
-        const nextSol = solveBolt(boltTemplate, next);
-        setSuggestedBoltMove(nextSol && nextSol.length > 0 ? nextSol[0] : null);
+      if (suggestedBoltMove !== null && selectedBolt === suggestedBoltMove.boltIdx) {
+        setSuggestedBoltMove(null);
       }
 
       if (selectedBolt === 0 && finalPos === 4) {
@@ -1563,9 +1550,8 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
       setLitCells(nextLit);
       onSound('pipe', 420 + nextLit.size * 22);
 
-      if (suggestedCircuitDir !== null) {
-        const nextSol = solveCircuit([nr, nc], nextLit, circuitSpec);
-        setSuggestedCircuitDir(nextSol && nextSol.length > 0 ? nextSol[0] : null);
+      if (suggestedCircuitDir !== null && suggestedCircuitDir[0] === dr && suggestedCircuitDir[1] === dc) {
+        setSuggestedCircuitDir(null);
       }
 
       if (nextLit.size === circuitOpenTotal) {
@@ -1623,20 +1609,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
     onSound('pipe', 360 + pour * 45);
 
     if (suggestedTankMove !== null) {
-      const nextMoves = solveBoilerTanks(next, tankSpec.caps, tankSpec.target);
-      if (nextMoves && nextMoves.length > 0) {
-        const [nextFrom, nextTo] = nextMoves[0];
-        setSuggestedTankMove([nextFrom, nextTo]);
-        setHintText(
-          tx(
-            `Sıradaki: Kazan ${nextFrom + 1} (${tankSpec.caps[nextFrom]}L) ➔ Kazan ${nextTo + 1} (${tankSpec.caps[nextTo]}L) (parlayan kazanlara tıkla). Kalan: ${nextMoves.length} hamle.`,
-            `Next: Tank ${nextFrom + 1} (${tankSpec.caps[nextFrom]}L) ➔ Tank ${nextTo + 1} (${tankSpec.caps[nextTo]}L) (click highlighted tanks). Remaining: ${nextMoves.length} moves.`,
-            lang
-          )
-        );
-      } else {
-        setSuggestedTankMove(null);
-      }
+      setSuggestedTankMove(null);
     }
 
     if (next[0] === tankSpec.target[0] && next[1] === tankSpec.target[1]) {
@@ -1908,18 +1881,7 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                     setArrowHistory((h) => h.slice(0, -1));
                     setStatusMsg('');
                     if (suggestedArrow !== null) {
-                      const nextOpt = solveOptimalArrowMove(prev, arrowCountEach);
-                      setSuggestedArrow(nextOpt);
-                      if (nextOpt !== null) {
-                        const arrowSym = prev[nextOpt] === 'R' ? '▶' : '◀';
-                        setHintText(
-                          tx(
-                            `${nextOpt + 1}. yuvadaki "${arrowSym}" okuna tıkla`,
-                            `Click the "${arrowSym}" arrow in slot #${nextOpt + 1}`,
-                            lang
-                          )
-                        );
-                      }
+                      setSuggestedArrow(null);
                     }
                     onSound('click', 340);
                   }}
@@ -1934,7 +1896,6 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
                     setArrowHistory([]);
                     setSuggestedArrow(null);
                     setStatusMsg('');
-                    setHintText('');
                     onSound('click', 280);
                   }}
                   className="rounded-md border border-[#614426] bg-[#211810] px-4 py-1.5 text-xs text-[#d6b88d] hover:text-white"
@@ -2912,9 +2873,13 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
           )}
         </div>
 
-        {hintText && (
-          <div className="mt-3 rounded-xl border-2 border-[#f59e0b]/70 bg-[#1d1207] px-4 py-3 text-center text-xs sm:text-sm font-semibold leading-relaxed text-[#fde68a] shadow-[0_0_25px_rgba(245,158,11,0.35)]">
-            {hintText}
+        {unlockedHints.length > 0 && (
+          <div className="mt-3 space-y-1.5 rounded-xl border-2 border-[#f59e0b]/70 bg-[#1d1207] px-4 py-3 text-left text-xs sm:text-sm font-semibold leading-relaxed text-[#fde68a] shadow-[0_0_25px_rgba(245,158,11,0.35)]">
+            {unlockedHints.map((h, i) => (
+              <div key={i} className="border-b border-[#f59e0b]/20 pb-1 last:border-b-0 last:pb-0">
+                {h}
+              </div>
+            ))}
           </div>
         )}
 
@@ -2935,12 +2900,12 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
               className="rounded-lg border border-[#f59e0b]/60 bg-[#2b1d09] px-3.5 py-2 text-xs font-semibold text-[#fde68a] hover:bg-[#3b280d] disabled:opacity-50 sm:text-sm"
             >
               {adWatchedCount === 0
-                ? tx('📺 Reklam İzle (1/3) · 1. İpucu & Hamle', '📺 Watch Ad (1/3) · Hint 1 & Move', lang)
+                ? tx('📺 Reklam İzle (1/3) · 1. İpucu', '📺 Watch Ad (1/3) · Hint 1', lang)
                 : adWatchedCount === 1
-                ? tx('📺 Reklam İzle (2/3) · 2. İpucu & Adım', '📺 Watch Ad (2/3) · Hint 2 & Step', lang)
+                ? tx('📺 Reklam İzle (2/3) · 2. İpucu', '📺 Watch Ad (2/3) · Hint 2', lang)
                 : adWatchedCount === 2
-                ? tx('📺 Reklam İzle (3/3) · Tam Çözüm', '📺 Watch Ad (3/3) · Full Solution', lang)
-                : tx('✓ Ödül Tamam', '✓ Reward Claimed', lang)}
+                ? tx('📺 Reklam İzle (3/3) · 3. İpucu', '📺 Watch Ad (3/3) · Hint 3', lang)
+                : tx('✓ 3 İpucu Açıldı', '✓ 3 Hints Unlocked', lang)}
             </button>
           </div>
           <button
@@ -2962,519 +2927,418 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({
             const nextCount = adWatchedCount + 1;
             setAdWatchedCount(nextCount);
 
-            if (nextCount === 1 || nextCount === 2) {
-              if (puzzle.expectedCode) {
-                if (nextCount === 1) {
-                  const firstDigit = puzzle.expectedCode[0];
-                  setDigits(firstDigit);
-                  const nextReq = puzzle.expectedCode[1] ?? null;
-                  setSuggestedDigit(nextReq);
-                  setHintText(
-                    tx(
-                      `İpucu 1: Şifrenin 1. hanesi "${firstDigit}" girildi. Sıradaki hane için mavi parlayan tuşa bas.`,
-                      `Hint 1: First digit "${firstDigit}" entered. Press the glowing blue key for the next digit.`,
-                      lang
-                    )
-                  );
-                } else {
-                  const half = puzzle.expectedCode.slice(0, Math.ceil(puzzle.expectedCode.length / 2));
-                  setDigits(half);
-                  const nextReq = puzzle.expectedCode[half.length] ?? null;
-                  setSuggestedDigit(nextReq);
-                  setHintText(
-                    tx(
-                      `İpucu 2: Şifrenin ilk yarısı (${half}) girildi. Sıradaki hane "${nextReq ?? ''}" mavi renkte parıldıyor.`,
-                      `Hint 2: First half of code (${half}) entered. Next digit "${nextReq ?? ''}" is glowing blue.`,
-                      lang
-                    )
-                  );
-                }
-              } else if (puzzle.kind === 'boiler_tanks') {
-                const moves = solveBoilerTanks(tanks, tankSpec.caps, tankSpec.target) ??
-                  solveBoilerTanks(tankSpec.start, tankSpec.caps, tankSpec.target);
-                if (moves && moves.length > 0) {
-                  const [from, to] = moves[0];
-                  setSuggestedTankMove([from, to]);
-                  if (nextCount === 1) {
-                    setHintText(
-                      tx(
-                        `İpucu 1: Kazan ${from + 1} (${tankSpec.caps[from]}L) ➔ Kazan ${to + 1} (${tankSpec.caps[to]}L) arasına sıvı aktar (Kazan ${from + 1} ve ${to + 1} parıldıyor).`,
-                        `Hint 1: Pour liquid from Tank ${from + 1} (${tankSpec.caps[from]}L) into Tank ${to + 1} (${tankSpec.caps[to]}L) (highlighted tanks).`,
-                        lang
-                      )
-                    );
-                  } else {
-                    setHintText(
-                      tx(
-                        `İpucu 2: Kalan ${moves.length} hamlede ${tankSpec.target[0]}L + ${tankSpec.target[1]}L dengesi sağlanacak. Sıradaki: Kazan ${from + 1} ➔ Kazan ${to + 1}.`,
-                        `Hint 2: Balance 4L + 4L in ${moves.length} moves. Next: Tank ${from + 1} ➔ Tank ${to + 1}.`,
-                        lang
-                      )
-                    );
-                  }
-                } else {
-                  setHintText(
-                    tx(
-                      'İpucu: Kazanlar arasındaki sıvıyı 4L + 4L olacak şekilde dengele.',
-                      'Hint: Balance the liquid between tanks to 4L + 4L.',
-                      lang
-                    )
-                  );
-                }
-              } else if (puzzle.kind === 'circuit_slide') {
-                const sol = solveCircuit(sparkPos, litCells, circuitSpec) ??
-                  solveCircuit(circuitSpec.start, new Set([circuitSpec.start[0] * circuitSpec.cols + circuitSpec.start[1]]), circuitSpec);
-                if (sol && sol.length > 0) {
-                  const [dr, dc] = sol[0];
-                  setSuggestedCircuitDir([dr, dc]);
-                  const dirName =
-                    dr === -1
-                      ? tx('▲ Yukarı', '▲ Up', lang)
-                      : dr === 1
-                      ? tx('▼ Aşağı', '▼ Down', lang)
-                      : dc === -1
-                      ? tx('◀ Sol', '◀ Left', lang)
-                      : tx('▶ Sağ', '▶ Right', lang);
-                  if (nextCount === 1) {
-                    setHintText(
-                      tx(
-                        `İpucu 1: Yeşil parlayan "${dirName}" butonuna basarak kıvılcımı kaydır ve kanalları aydınlat.`,
-                        `Hint 1: Press the glowing "${dirName}" button to slide spark and energize channels.`,
-                        lang
-                      )
-                    );
-                  } else {
-                    setHintText(
-                      tx(
-                        `İpucu 2: Sıradaki yön: ${dirName}. Kalan ${circuitOpenTotal - litCells.size} hücreyi aydınlatmak için parlayan yön tuşuna bas.`,
-                        `Hint 2: Next direction: ${dirName}. Press glowing button to light remaining ${circuitOpenTotal - litCells.size} cells.`,
-                        lang
-                      )
-                    );
-                  }
-                } else {
-                  setHintText(
-                    tx(
-                      'İpucu: Tıkandıysan "Sıfırla" veya "Geri Al" butonuna basarak yeşil parlayan yönleri takip et.',
-                      'Hint: If blocked, press "Reset" or "Undo" and follow the glowing arrow buttons.',
-                      lang
-                    )
-                  );
-                }
-              } else if (puzzle.kind === 'sliding_bolt') {
-                const sol = solveBolt(boltTemplate, boltPositions);
-                if (sol && sol.length > 0) {
-                  const move = sol[0];
-                  setSuggestedBoltMove(move);
-                  setSelectedBolt(move.boltIdx);
-                  const b = boltTemplate[move.boltIdx];
-                  const dirName =
-                    b.dir === 'h'
-                      ? move.dir > 0
-                        ? tx('Sağa (▶)', 'Right (▶)', lang)
-                        : tx('Sola (◀)', 'Left (◀)', lang)
-                      : move.dir > 0
-                      ? tx('Aşağı (▼)', 'Down (▼)', lang)
-                      : tx('Yukarı (▲)', 'Up (▲)', lang);
-                  const boltName = b.target
-                    ? tx('kızıl ana', 'crimson main', lang)
-                    : b.dir === 'h'
-                    ? tx('yatay pirinç', 'horizontal brass', lang)
-                    : tx('dikey demir', 'vertical iron', lang);
-                  if (nextCount === 1) {
-                    setHintText(
-                      tx(
-                        `İpucu 1: Yeşil parlayan ${boltName} sürgüyü seç ve ${dirName} kaydırarak kızıl sürgünün çıkış yolunu aç.`,
-                        `Hint 1: Select glowing ${boltName} bolt and slide it ${dirName} to clear the exit path.`,
-                        lang
-                      )
-                    );
-                  } else {
-                    setHintText(
-                      tx(
-                        `İpucu 2: Sıradaki hamle: Parlayan sürgüyü ${dirName} çek. Kalan ${sol.length} hamlede kilit açılacak.`,
-                        `Hint 2: Next move: Slide the glowing bolt ${dirName}. Lock will open in ${sol.length} moves.`,
-                        lang
-                      )
-                    );
-                  }
-                } else {
-                  setHintText(
-                    tx(
-                      'İpucu: Blokları kaydırarak kızıl sürgünün (◆) sağ çıkış kanalına ulaşmasını sağla.',
-                      'Hint: Slide the blocks so the crimson bolt (◆) can reach the right exit chute.',
-                      lang
-                    )
-                  );
-                }
-              } else if (puzzle.kind === 'pipe_network') {
-                const step = solvePipeStep(pipeGrid, pipeSize);
-                if (step) {
-                  setSuggestedPipeIdx(step.idx);
-                  const r = Math.floor(step.idx / pipeSize) + 1;
-                  const c = (step.idx % pipeSize) + 1;
-                  if (nextCount === 1) {
-                    setHintText(
-                      tx(
-                        `İpucu 1: Yeşil parlayan (${r}, ${c}) konumundaki boruya tıklayarak su akışını çıkışa doğru bağla.`,
-                        `Hint 1: Click the glowing pipe at (${r}, ${c}) to connect water flow toward the outlet.`,
-                        lang
-                      )
-                    );
-                  } else {
-                    setHintText(
-                      tx(
-                        `İpucu 2: Sıradaki boru: (${r}, ${c}). Yeşil hatta bağlayarak basıncı sağ alt çıkışa ilet.`,
-                        `Hint 2: Next pipe: (${r}, ${c}). Connect it to route pressurized line to bottom-right.`,
-                        lang
-                      )
-                    );
-                  }
-                } else {
-                  setHintText(
-                    tx(
-                      'İpucu: Su girişini (sol üst) çıkışa (sağ alt) bağlayacak şekilde boruları çevir.',
-                      'Hint: Rotate pipes to connect the top-left inlet to the bottom-right outlet.',
-                      lang
-                    )
-                  );
-                }
-              } else if (puzzle.kind === 'psych_dial') {
-                const mismatch = dialValues.findIndex((v, i) => v !== psychTarget[i]);
-                if (mismatch !== -1) {
-                  setSuggestedDialIdx(mismatch);
-                  const targetSym = symbolNames[psychTarget[mismatch]];
-                  if (nextCount === 1) {
-                    setHintText(
-                      tx(
-                        `İpucu 1: Parlayan ${mismatch + 1}. çarka tıklayarak sembolünü "${targetSym}" yap.`,
-                        `Hint 1: Click glowing gear #${mismatch + 1} until it shows "${targetSym}".`,
-                        lang
-                      )
-                    );
-                  } else {
-                    setHintText(
-                      tx(
-                        `İpucu 2: Sıradaki çark: ${mismatch + 1}. çark ➔ "${targetSym}". Tüm çarkları sırayla kitle.`,
-                        `Hint 2: Next gear: #${mismatch + 1} ➔ "${targetSym}". Lock all gears in sequence.`,
-                        lang
-                      )
-                    );
-                  }
-                } else {
-                  setHintText(
-                    tx(
-                      'İpucu: Tüm çarklar doğru sembolde! "Çarkları Kilitle" butonuna bas.',
-                      'Hint: All gears match target symbols! Click "Lock Gears".',
-                      lang
-                    )
-                  );
-                }
-              } else if (puzzle.kind === 'coupled_gears') {
-                const sol = solveCoupledGears(dialValues, gearCount);
-                if (sol && sol.length > 0) {
-                  const nextGear = sol[0];
-                  setSuggestedDialIdx(nextGear);
-                  if (nextCount === 1) {
-                    setHintText(
-                      tx(
-                        `İpucu 1: Kenetli çark mekanizmasında parlayan ${nextGear + 1}. çarka tıkla.`,
-                        `Hint 1: Click the glowing gear #${nextGear + 1} in the coupled gear network.`,
-                        lang
-                      )
-                    );
-                  } else {
-                    setHintText(
-                      tx(
-                        `İpucu 2: Sıradaki hamle: Parlayan ${nextGear + 1}. çarkı çevir (tüm çarkları Elmas sembolüne getir).`,
-                        `Hint 2: Next move: Turn glowing gear #${nextGear + 1} (target: all gears on Diamond).`,
-                        lang
-                      )
-                    );
-                  }
-                } else {
-                  setHintText(
-                    tx(
-                      'İpucu: Bir çarkı çevirmek yanındakileri de döndürür. Hedef: Tümü Elmas.',
-                      'Hint: Turning one gear rotates neighbors. Goal: All set to Diamond.',
-                      lang
-                    )
-                  );
-                }
-              } else if (puzzle.kind === 'ring_align') {
-                const sol = solveRings(rings, ringCount);
-                if (sol && sol.length > 0) {
-                  const nextRing = sol[0];
-                  setSuggestedRingIdx(nextRing);
-                  if (nextCount === 1) {
-                    setHintText(
-                      tx(
-                        `İpucu 1: Parlayan ${nextRing + 1}. halkayı çevirerek çentiğini üstteki 12 yönü yeşil oka hizala.`,
-                        `Hint 1: Rotate the glowing Ring #${nextRing + 1} toward the 12 o'clock pointer notch.`,
-                        lang
-                      )
-                    );
-                  } else {
-                    setHintText(
-                      tx(
-                        `İpucu 2: Sıradaki halka: ${nextRing + 1}. halkayı döndür. Kalan ${sol.length} hamlede kilit açılacak.`,
-                        `Hint 2: Next ring: Rotate Ring #${nextRing + 1}. Lock will release in ${sol.length} moves.`,
-                        lang
-                      )
-                    );
-                  }
-                } else {
-                  setHintText(
-                    tx(
-                      'İpucu: Halkaları çevirerek altın çentikleri en tepedeki yeşil hatta topla.',
-                      'Hint: Rotate concentric rings to align all notches with the top green marker.',
-                      lang
-                    )
-                  );
-                }
-              } else if (puzzle.kind === 'laser_mirrors') {
-                const sol = LASER_CANONICAL_SOLUTIONS[variant] ?? LASER_CANONICAL_SOLUTIONS[0];
-                const targetKey = Object.keys(sol).find((k) => mirrors[k] !== sol[k]);
-                if (targetKey) {
-                  const [tr, tc] = targetKey.split(',').map(Number);
-                  const targetM = sol[targetKey];
-                  setSuggestedLaserCell({ r: tr, c: tc, mirror: targetM });
-                  if (nextCount === 1) {
-                    setHintText(
-                      tx(
-                        `İpucu 1: Parlayan (${tr + 1}, ${tc + 1}) hücresine "${targetM}" prizması yerleştirerek lazeri yönlendir.`,
-                        `Hint 1: Place a "${targetM}" prism in glowing cell (${tr + 1}, ${tc + 1}) to reflect the laser.`,
-                        lang
-                      )
-                    );
-                  } else {
-                    setHintText(
-                      tx(
-                        `İpucu 2: Sıradaki prizma: (${tr + 1}, ${tc + 1}) hücresinde "${targetM}" olmalı. Sensörleri vur.`,
-                        `Hint 2: Next prism: Set "${targetM}" at cell (${tr + 1}, ${tc + 1}) to energize sensors.`,
-                        lang
-                      )
-                    );
-                  }
-                } else {
-                  setHintText(
-                    tx(
-                      'İpucu: Lazer ışınını "/" ve "\\" prizmalarıyla yansıtıp tüm ◈ sensörleri aynı anda yak.',
-                      'Hint: Reflect the laser beam with "/" and "\\" prisms to hit all ◈ sensors simultaneously.',
-                      lang
-                    )
-                  );
-                }
-              } else if (puzzle.kind === 'toggle_matrix') {
-                const cell = solveLightsOut(matrixGrid);
-                if (cell) {
-                  setSuggestedMatrixCell(cell);
-                  if (nextCount === 1) {
-                    setHintText(
-                      tx(
-                        `İpucu 1: Parlayan (${cell[0] + 1}, ${cell[1] + 1}) şalterine basarak komşu lambaları yeşil (I) yap.`,
-                        `Hint 1: Press the glowing switch at (${cell[0] + 1}, ${cell[1] + 1}) to toggle neighbors green (I).`,
-                        lang
-                      )
-                    );
-                  } else {
-                    setHintText(
-                      tx(
-                        `İpucu 2: Sıradaki şalter: (${cell[0] + 1}, ${cell[1] + 1}) hücresine tıkla.`,
-                        `Hint 2: Next switch: Click cell (${cell[0] + 1}, ${cell[1] + 1}).`,
-                        lang
-                      )
-                    );
-                  }
-                } else {
-                  setHintText(
-                    tx(
-                      'İpucu: Her şalter kendisini ve 4 komşusunu tersine çevirir. Hepsini yeşil (I) yap.',
-                      'Hint: Each switch toggles itself and 4 neighbors. Turn all green (I).',
-                      lang
-                    )
-                  );
-                }
-              } else if (puzzle.kind === 'balance_scale') {
-                const sol = BALANCE_CANONICAL_SOLUTIONS[Math.min(variant, BALANCE_CANONICAL_SOLUTIONS.length - 1)];
-                const mismatchIdx = sol.findIndex((targetZone, i) => weightZones[i] !== targetZone);
-                if (mismatchIdx !== -1) {
-                  const targetZone = sol[mismatchIdx];
-                  setSuggestedWeight({ idx: mismatchIdx, target: targetZone });
-                  const zoneName =
-                    targetZone === 'right'
-                      ? tx('Sağ Kefe', 'Right Pan', lang)
-                      : targetZone === 'left'
-                      ? tx('Sol Kefe', 'Left Pan', lang)
-                      : tx('Tezgâh', 'Bench', lang);
-                  if (nextCount === 1) {
-                    setHintText(
-                      tx(
-                        `İpucu 1: Parlayan ${balanceSpec.weights[mismatchIdx]} kg ağırlığına tıklayarak ${zoneName}'ye taşı.`,
-                        `Hint 1: Click the glowing ${balanceSpec.weights[mismatchIdx]} kg weight to place it on the ${zoneName}.`,
-                        lang
-                      )
-                    );
-                  } else {
-                    setHintText(
-                      tx(
-                        `İpucu 2: Sıradaki ağırlık: ${balanceSpec.weights[mismatchIdx]} kg ➔ ${zoneName}. Kefeleri dengele.`,
-                        `Hint 2: Next weight: ${balanceSpec.weights[mismatchIdx]} kg ➔ ${zoneName}. Level the scale.`,
-                        lang
-                      )
-                    );
-                  }
-                } else {
-                  setHintText(
-                    tx(
-                      'İpucu: Ağırlıkları kefelere paylaştırarak pirinç teraziyi dengeye oturt.',
-                      'Hint: Distribute weights across pans to balance the brass scale.',
-                      lang
-                    )
-                  );
-                }
-              } else if (puzzle.kind === 'lab_synthesis') {
-                const sol = solveLabSynthesis(labLevels);
-                if (sol && sol.length > 0) {
-                  const nextTube = sol[0];
-                  setSuggestedLabIdx(nextTube);
-                  const tubeName = lang === 'en' ? LAB_TUBES[nextTube].enName : LAB_TUBES[nextTube].name;
-                  if (nextCount === 1) {
-                    setHintText(
-                      tx(
-                        `İpucu 1: Parlayan ${nextTube + 1}. tüpün (${tubeName}) vanasını çevirerek seviyesini hedef (${LAB_SYNTHESIS_TARGETS[nextTube]}) yap.`,
-                        `Hint 1: Turn the valve for glowing Tube #${nextTube + 1} (${tubeName}) toward target (${LAB_SYNTHESIS_TARGETS[nextTube]}).`,
-                        lang
-                      )
-                    );
-                  } else {
-                    setHintText(
-                      tx(
-                        `İpucu 2: Sıradaki vanayı çevir: ${nextTube + 1}. tüp (${tubeName}). Kalan ${sol.length} hamlede sentez tamamlanacak.`,
-                        `Hint 2: Turn next valve: Tube #${nextTube + 1} (${tubeName}). Synthesized in ${sol.length} moves.`,
-                        lang
-                      )
-                    );
-                  }
-                } else {
-                  setHintText(
-                    tx(
-                      'İpucu: Tüplerin reaktif vanalarını çevirerek seviyeleri [3, 2, 4, 1] hedefine getir.',
-                      'Hint: Turn reagent valves to calibrate levels to target [3, 2, 4, 1].',
-                      lang
-                    )
-                  );
-                }
-              } else if (puzzle.kind === 'arrow_swap') {
-                const opt = solveOptimalArrowMove(arrowSlots, arrowCountEach);
-                setSuggestedArrow(opt);
-                setHintText(
-                  opt !== null
-                    ? tx(
-                        `İpucu ${nextCount}: ${opt + 1}. yuvadaki "${arrowSlots[opt] === 'R' ? '▶' : '◀'}" okuna tıklayıp boş yuvaya kaydır (yeşil çerçeveyle parıldıyor).`,
-                        `Hint ${nextCount}: Click the "${arrowSlots[opt] === 'R' ? '▶' : '◀'}" arrow in slot #${opt + 1} (highlighted in green) to slide it into the empty slot.`,
-                        lang
-                      )
-                    : tx(
-                        'İpucu: Karşı okların üzerinden atlayarak sıradaki oku boş alana taşı.',
-                        'Hint: Jump over an opposing arrow to move the next peg into the empty slot.',
-                        lang
-                      )
+            if (puzzle.expectedCode) {
+              let matchLen = 0;
+              while (matchLen < digits.length && digits[matchLen] === puzzle.expectedCode[matchLen]) {
+                matchLen++;
+              }
+              const targetIdx =
+                suggestedDigit !== null
+                  ? Math.min(Math.max(matchLen, nextCount - 1), puzzle.expectedCode.length - 1)
+                  : Math.min(matchLen, puzzle.expectedCode.length - 1);
+              const digitChar = puzzle.expectedCode[targetIdx];
+              setSuggestedDigit(digitChar);
+              pushHint(
+                tx(
+                  `İpucu ${nextCount}: Şifrenin ${targetIdx + 1}. hanesi "${digitChar}" — ekranda mavi parlayan "${digitChar}" tuşuna bas.`,
+                  `Hint ${nextCount}: Digit #${targetIdx + 1} of the code is "${digitChar}" — press the glowing blue "${digitChar}" key.`,
+                  lang
+                )
+              );
+            } else if (puzzle.kind === 'boiler_tanks') {
+              const moves =
+                solveBoilerTanks(tanks, tankSpec.caps, tankSpec.target) ??
+                solveBoilerTanks(tankSpec.start, tankSpec.caps, tankSpec.target);
+              if (moves && moves.length > 0) {
+                const useStep2 =
+                  suggestedTankMove !== null &&
+                  moves[0][0] === suggestedTankMove[0] &&
+                  moves[0][1] === suggestedTankMove[1] &&
+                  moves.length > 1;
+                const stepIdx = useStep2 ? Math.min(nextCount - 1, moves.length - 1) : 0;
+                const [from, to] = moves[stepIdx];
+                setSuggestedTankMove([from, to]);
+                pushHint(
+                  tx(
+                    `İpucu ${nextCount}: Kazan ${from + 1} (${tankSpec.caps[from]}L) ➔ Kazan ${to + 1} (${tankSpec.caps[to]}L) yönüne aktar (parlayan iki kazana sırayla tıkla).`,
+                    `Hint ${nextCount}: Pour from Tank ${from + 1} (${tankSpec.caps[from]}L) into Tank ${to + 1} (${tankSpec.caps[to]}L) (click the 2 highlighted tanks in order).`,
+                    lang
+                  )
                 );
               } else {
-                setHintText(
+                pushHint(
                   tx(
-                    'İpucu: Kilit parçalarını sırasıyla doğru konumlara getir.',
-                    'Hint: Move lock components in order to their target positions.',
+                    `İpucu ${nextCount}: Kazanlar arasındaki sıvıyı ${tankSpec.target[0]}L + ${tankSpec.target[1]}L olacak şekilde dengele.`,
+                    `Hint ${nextCount}: Balance the liquid between tanks to ${tankSpec.target[0]}L + ${tankSpec.target[1]}L.`,
                     lang
                   )
                 );
               }
-
-              setStatusMsg(nextCount === 1 ? tx('1. İpucu açıldı.', 'Hint 1 unlocked.', lang) : tx('2. İpucu açıldı.', 'Hint 2 unlocked.', lang));
-              onSound(nextCount === 1 ? 'digit' : 'gear', nextCount === 1 ? 520 : 600);
+            } else if (puzzle.kind === 'circuit_slide') {
+              const sol =
+                solveCircuit(sparkPos, litCells, circuitSpec) ??
+                solveCircuit(
+                  circuitSpec.start,
+                  new Set([circuitSpec.start[0] * circuitSpec.cols + circuitSpec.start[1]]),
+                  circuitSpec
+                );
+              if (sol && sol.length > 0) {
+                const useNext =
+                  suggestedCircuitDir !== null &&
+                  sol[0][0] === suggestedCircuitDir[0] &&
+                  sol[0][1] === suggestedCircuitDir[1] &&
+                  sol.length > 1;
+                const stepIdx = useNext ? Math.min(nextCount - 1, sol.length - 1) : 0;
+                const [dr, dc] = sol[stepIdx];
+                setSuggestedCircuitDir([dr, dc]);
+                const dirName =
+                  dr === -1
+                    ? tx('▲ Yukarı', '▲ Up', lang)
+                    : dr === 1
+                    ? tx('▼ Aşağı', '▼ Down', lang)
+                    : dc === -1
+                    ? tx('◀ Sol', '◀ Left', lang)
+                    : tx('▶ Sağ', '▶ Right', lang);
+                pushHint(
+                  tx(
+                    `İpucu ${nextCount}: Yeşil parlayan "${dirName}" yön tuşuna basarak kıvılcımı kaydır.`,
+                    `Hint ${nextCount}: Press the glowing green "${dirName}" button to slide the spark.`,
+                    lang
+                  )
+                );
+              } else {
+                pushHint(
+                  tx(
+                    `İpucu ${nextCount}: Tıkandıysan "Geri Al" veya "Sıfırla" butonuna basıp tekrar dene.`,
+                    `Hint ${nextCount}: If blocked, press "Undo" or "Reset" and try another path.`,
+                    lang
+                  )
+                );
+              }
+            } else if (puzzle.kind === 'sliding_bolt') {
+              const sol = solveBolt(boltTemplate, boltPositions);
+              if (sol && sol.length > 0) {
+                const useNext =
+                  suggestedBoltMove !== null &&
+                  sol[0].boltIdx === suggestedBoltMove.boltIdx &&
+                  sol[0].dir === suggestedBoltMove.dir &&
+                  sol.length > 1;
+                const stepIdx = useNext ? Math.min(nextCount - 1, sol.length - 1) : 0;
+                const move = sol[stepIdx];
+                setSuggestedBoltMove(move);
+                setSelectedBolt(move.boltIdx);
+                const b = boltTemplate[move.boltIdx];
+                const dirName =
+                  b.dir === 'h'
+                    ? move.dir > 0
+                      ? tx('Sağa (▶)', 'Right (▶)', lang)
+                      : tx('Sola (◀)', 'Left (◀)', lang)
+                    : move.dir > 0
+                    ? tx('Aşağı (▼)', 'Down (▼)', lang)
+                    : tx('Yukarı (▲)', 'Up (▲)', lang);
+                const boltName = b.target
+                  ? tx('kızıl ana', 'crimson main', lang)
+                  : b.dir === 'h'
+                  ? tx('yatay pirinç', 'horizontal brass', lang)
+                  : tx('dikey demir', 'vertical iron', lang);
+                pushHint(
+                  tx(
+                    `İpucu ${nextCount}: Yeşil parlayan ${boltName} sürgüyü ${dirName} kaydır.`,
+                    `Hint ${nextCount}: Slide the glowing ${boltName} bolt ${dirName}.`,
+                    lang
+                  )
+                );
+              } else {
+                pushHint(
+                  tx(
+                    `İpucu ${nextCount}: Engelleri kaydırarak kızıl sürgünün (◆) sağ çıkışa yolunu aç.`,
+                    `Hint ${nextCount}: Slide blocking pieces to open the right exit path for the crimson bolt (◆).`,
+                    lang
+                  )
+                );
+              }
+            } else if (puzzle.kind === 'pipe_network') {
+              let simGrid = pipeGrid.map((c) => ({ ...c }));
+              let step = solvePipeStep(simGrid, pipeSize);
+              if (step && suggestedPipeIdx === step.idx && nextCount > 1) {
+                for (let s = 0; s < nextCount - 1 && step; s++) {
+                  const baseCount = computePipeFlow(simGrid, pipeSize).pressurized.filter(Boolean).length;
+                  let advanced = false;
+                  for (let rot = 1; rot <= 3; rot++) {
+                    const candidate = simGrid.map((cell, i) =>
+                      i === step!.idx ? { ...cell, rot: (cell.rot + rot) % 4 } : cell
+                    );
+                    const flow = computePipeFlow(candidate, pipeSize);
+                    if (flow.pressurized[step.idx] || flow.pressurized.filter(Boolean).length > baseCount) {
+                      simGrid = candidate;
+                      advanced = true;
+                      break;
+                    }
+                  }
+                  if (!advanced) break;
+                  step = solvePipeStep(simGrid, pipeSize);
+                }
+              }
+              if (step) {
+                setSuggestedPipeIdx(step.idx);
+                const r = Math.floor(step.idx / pipeSize) + 1;
+                const c = (step.idx % pipeSize) + 1;
+                pushHint(
+                  tx(
+                    `İpucu ${nextCount}: Yeşil parlayan (${r}. satır, ${c}. sütun) boruya tıklayıp su akışı bağlanana kadar döndür.`,
+                    `Hint ${nextCount}: Click the glowing pipe at (Row ${r}, Col ${c}) and rotate it until flow connects.`,
+                    lang
+                  )
+                );
+              } else {
+                pushHint(
+                  tx(
+                    `İpucu ${nextCount}: Su girişini (sol üst) sağ alt çıkışa bağlayacak şekilde boruları döndür.`,
+                    `Hint ${nextCount}: Rotate pipes to connect the top-left inlet to the bottom-right outlet.`,
+                    lang
+                  )
+                );
+              }
+            } else if (puzzle.kind === 'psych_dial') {
+              const mismatches = dialValues
+                .map((v, i) => (v !== psychTarget[i] ? i : -1))
+                .filter((i) => i !== -1);
+              if (mismatches.length > 0) {
+                const targetIdx =
+                  suggestedDialIdx !== null && mismatches[0] === suggestedDialIdx && mismatches.length > 1
+                    ? mismatches[Math.min(nextCount - 1, mismatches.length - 1)]
+                    : mismatches[0];
+                setSuggestedDialIdx(targetIdx);
+                const targetSym = symbolNames[psychTarget[targetIdx]];
+                pushHint(
+                  tx(
+                    `İpucu ${nextCount}: Yeşil parlayan ${targetIdx + 1}. çarka tıklayarak sembolünü "${targetSym}" yap.`,
+                    `Hint ${nextCount}: Click glowing gear #${targetIdx + 1} until its symbol becomes "${targetSym}".`,
+                    lang
+                  )
+                );
+              } else {
+                pushHint(
+                  tx(
+                    `İpucu ${nextCount}: Tüm çarklar doğru sembolde! "Çarkları Kilitle" butonuna bas.`,
+                    `Hint ${nextCount}: All gears match target symbols! Click "Lock Gears".`,
+                    lang
+                  )
+                );
+              }
+            } else if (puzzle.kind === 'coupled_gears') {
+              const sol = solveCoupledGears(dialValues, gearCount);
+              if (sol && sol.length > 0) {
+                const distinct = Array.from(new Set(sol));
+                const nextGear =
+                  suggestedDialIdx !== null && sol[0] === suggestedDialIdx && distinct.length > 1
+                    ? distinct[Math.min(nextCount - 1, distinct.length - 1)]
+                    : sol[0];
+                setSuggestedDialIdx(nextGear);
+                pushHint(
+                  tx(
+                    `İpucu ${nextCount}: Yeşil parlayan ${nextGear + 1}. çarka tıkla (hedef: tüm çarklar Elmas).`,
+                    `Hint ${nextCount}: Click the glowing gear #${nextGear + 1} (goal: all gears set to Diamond).`,
+                    lang
+                  )
+                );
+              } else {
+                pushHint(
+                  tx(
+                    `İpucu ${nextCount}: Bir çarkı çevirmek yanındakileri de döndürür. Hedef: Tümü Elmas.`,
+                    `Hint ${nextCount}: Turning one gear rotates its neighbors. Goal: All set to Diamond.`,
+                    lang
+                  )
+                );
+              }
+            } else if (puzzle.kind === 'ring_align') {
+              const sol = solveRings(rings, ringCount);
+              if (sol && sol.length > 0) {
+                const distinct = Array.from(new Set(sol));
+                const nextRing =
+                  suggestedRingIdx !== null && sol[0] === suggestedRingIdx && distinct.length > 1
+                    ? distinct[Math.min(nextCount - 1, distinct.length - 1)]
+                    : sol[0];
+                setSuggestedRingIdx(nextRing);
+                pushHint(
+                  tx(
+                    `İpucu ${nextCount}: Yeşil parlayan "${nextRing + 1}. Halka" butonuna basarak çentiği üstteki yeşil oka doğru çevir.`,
+                    `Hint ${nextCount}: Click the glowing "Ring ${nextRing + 1}" button to rotate its notch toward the top arrow.`,
+                    lang
+                  )
+                );
+              } else {
+                pushHint(
+                  tx(
+                    `İpucu ${nextCount}: Halkaları çevirerek altın çentikleri en tepedeki yeşil hatta topla.`,
+                    `Hint ${nextCount}: Rotate concentric rings to align all notches with the top green marker.`,
+                    lang
+                  )
+                );
+              }
+            } else if (puzzle.kind === 'laser_mirrors') {
+              const sol = LASER_CANONICAL_SOLUTIONS[variant] ?? LASER_CANONICAL_SOLUTIONS[0];
+              const mismatchKeys = Object.keys(sol).filter((k) => mirrors[k] !== sol[k]);
+              if (mismatchKeys.length > 0) {
+                const prevKey = suggestedLaserCell ? `${suggestedLaserCell.r},${suggestedLaserCell.c}` : null;
+                const targetKey =
+                  prevKey && mismatchKeys[0] === prevKey && mismatchKeys.length > 1
+                    ? mismatchKeys[Math.min(nextCount - 1, mismatchKeys.length - 1)]
+                    : mismatchKeys[0];
+                const [tr, tc] = targetKey.split(',').map(Number);
+                const targetM = sol[targetKey];
+                setSuggestedLaserCell({ r: tr, c: tc, mirror: targetM });
+                pushHint(
+                  tx(
+                    `İpucu ${nextCount}: Yeşil parlayan (${tr + 1}. satır, ${tc + 1}. sütun) hücresine tıklayarak "${targetM}" prizmasını yerleştir.`,
+                    `Hint ${nextCount}: Click glowing cell (Row ${tr + 1}, Col ${tc + 1}) to place a "${targetM}" prism.`,
+                    lang
+                  )
+                );
+              } else {
+                pushHint(
+                  tx(
+                    `İpucu ${nextCount}: Lazer ışınını "/" ve "\\" prizmalarıyla yansıtıp tüm ◈ sensörleri aynı anda yak.`,
+                    `Hint ${nextCount}: Reflect the laser beam with "/" and "\\" prisms to hit all ◈ sensors simultaneously.`,
+                    lang
+                  )
+                );
+              }
+            } else if (puzzle.kind === 'toggle_matrix') {
+              const cells = solveLightsOutAll(matrixGrid);
+              if (cells.length > 0) {
+                const sameAsPrev =
+                  suggestedMatrixCell &&
+                  cells[0][0] === suggestedMatrixCell[0] &&
+                  cells[0][1] === suggestedMatrixCell[1] &&
+                  cells.length > 1;
+                const cell = sameAsPrev ? cells[Math.min(nextCount - 1, cells.length - 1)] : cells[0];
+                setSuggestedMatrixCell(cell);
+                pushHint(
+                  tx(
+                    `İpucu ${nextCount}: Yeşil parlayan (${cell[0] + 1}. satır, ${cell[1] + 1}. sütun) şalterine bas.`,
+                    `Hint ${nextCount}: Press the glowing switch at (Row ${cell[0] + 1}, Col ${cell[1] + 1}).`,
+                    lang
+                  )
+                );
+              } else {
+                pushHint(
+                  tx(
+                    `İpucu ${nextCount}: Her şalter kendisini ve 4 komşusunu tersine çevirir. Hepsini yeşil (I) yap.`,
+                    `Hint ${nextCount}: Each switch toggles itself and 4 neighbors. Turn all green (I).`,
+                    lang
+                  )
+                );
+              }
+            } else if (puzzle.kind === 'balance_scale') {
+              const sol = BALANCE_CANONICAL_SOLUTIONS[Math.min(variant, BALANCE_CANONICAL_SOLUTIONS.length - 1)];
+              const mismatches = sol
+                .map((z, i) => (weightZones[i] !== z ? i : -1))
+                .filter((i) => i !== -1);
+              if (mismatches.length > 0) {
+                const mismatchIdx =
+                  suggestedWeight !== null && mismatches[0] === suggestedWeight.idx && mismatches.length > 1
+                    ? mismatches[Math.min(nextCount - 1, mismatches.length - 1)]
+                    : mismatches[0];
+                const targetZone = sol[mismatchIdx];
+                setSuggestedWeight({ idx: mismatchIdx, target: targetZone });
+                const zoneName =
+                  targetZone === 'right'
+                    ? tx('Sağ Kefe', 'Right Pan', lang)
+                    : targetZone === 'left'
+                    ? tx('Sol Kefe', 'Left Pan', lang)
+                    : tx('Tezgâh', 'Bench', lang);
+                pushHint(
+                  tx(
+                    `İpucu ${nextCount}: Yeşil parlayan ${balanceSpec.weights[mismatchIdx]} kg ağırlığına tıklayarak ${zoneName} konumuna al.`,
+                    `Hint ${nextCount}: Click the glowing ${balanceSpec.weights[mismatchIdx]} kg weight to move it to ${zoneName}.`,
+                    lang
+                  )
+                );
+              } else {
+                pushHint(
+                  tx(
+                    `İpucu ${nextCount}: Ağırlıkları kefelere paylaştırarak pirinç teraziyi dengeye oturt.`,
+                    `Hint ${nextCount}: Distribute weights across pans to balance the brass scale.`,
+                    lang
+                  )
+                );
+              }
+            } else if (puzzle.kind === 'lab_synthesis') {
+              const sol = solveLabSynthesis(labLevels);
+              if (sol && sol.length > 0) {
+                const distinct = Array.from(new Set(sol));
+                const nextTube =
+                  suggestedLabIdx !== null && sol[0] === suggestedLabIdx && distinct.length > 1
+                    ? distinct[Math.min(nextCount - 1, distinct.length - 1)]
+                    : sol[0];
+                setSuggestedLabIdx(nextTube);
+                const tubeName = lang === 'en' ? LAB_TUBES[nextTube].enName : LAB_TUBES[nextTube].name;
+                pushHint(
+                  tx(
+                    `İpucu ${nextCount}: Mavi parlayan ${nextTube + 1}. tüpün (${tubeName}) valfine tıkla (hedef seviye: ${LAB_SYNTHESIS_TARGETS[nextTube]}).`,
+                    `Hint ${nextCount}: Turn the glowing valve for Tube #${nextTube + 1} (${tubeName}) (target: ${LAB_SYNTHESIS_TARGETS[nextTube]}).`,
+                    lang
+                  )
+                );
+              } else {
+                pushHint(
+                  tx(
+                    `İpucu ${nextCount}: Tüplerin valflerini çevirerek seviyeleri [${LAB_SYNTHESIS_TARGETS.join(', ')}] hedefine getir.`,
+                    `Hint ${nextCount}: Turn reagent valves to calibrate levels to target [${LAB_SYNTHESIS_TARGETS.join(', ')}].`,
+                    lang
+                  )
+                );
+              }
+            } else if (puzzle.kind === 'arrow_swap') {
+              let simSlots = [...arrowSlots];
+              let opt = solveOptimalArrowMove(simSlots, arrowCountEach);
+              if (suggestedArrow !== null && opt === suggestedArrow && nextCount > 1) {
+                for (let s = 0; s < nextCount - 1 && opt !== null; s++) {
+                  const piece = simSlots[opt];
+                  const len = simSlots.length;
+                  let target = -1;
+                  if (piece === 'R') {
+                    if (opt + 1 < len && simSlots[opt + 1] === null) target = opt + 1;
+                    else if (opt + 2 < len && simSlots[opt + 1] === 'L' && simSlots[opt + 2] === null) target = opt + 2;
+                  } else if (piece === 'L') {
+                    if (opt - 1 >= 0 && simSlots[opt - 1] === null) target = opt - 1;
+                    else if (opt - 2 >= 0 && simSlots[opt - 1] === 'R' && simSlots[opt - 2] === null) target = opt - 2;
+                  }
+                  if (target === -1) break;
+                  simSlots[target] = piece;
+                  simSlots[opt] = null;
+                  opt = solveOptimalArrowMove(simSlots, arrowCountEach);
+                }
+              }
+              setSuggestedArrow(opt);
+              pushHint(
+                opt !== null
+                  ? tx(
+                      `İpucu ${nextCount}: Yeşil parlayan ${opt + 1}. yuvadaki "${simSlots[opt] === 'R' ? '▶' : '◀'}" okuna tıklayıp boş yuvaya kaydır.`,
+                      `Hint ${nextCount}: Click the glowing "${simSlots[opt] === 'R' ? '▶' : '◀'}" arrow in slot #${opt + 1} to move it into the empty slot.`,
+                      lang
+                    )
+                  : tx(
+                      `İpucu ${nextCount}: Karşı okların üzerinden atlayarak sıradaki oku boş alana taşı.`,
+                      `Hint ${nextCount}: Jump over an opposing arrow to move the next peg into the empty slot.`,
+                      lang
+                    )
+              );
             } else {
-              // nextCount >= 3 -> Full Solution
-              if (puzzle.expectedCode) {
-                setDigits(puzzle.expectedCode);
-                setSuggestedDigit(null);
-                setHintText(
-                  tx(
-                    `Tam Çözüm: Şifrenin tamamı (${puzzle.expectedCode}) otomatik girildi.`,
-                    `Full Solution: Complete code (${puzzle.expectedCode}) entered automatically.`,
-                    lang
-                  )
-                );
-              } else if (puzzle.kind === 'boiler_tanks') {
-                setTanks([tankSpec.target[0], tankSpec.target[1], 0]);
-                setSuggestedTankMove(null);
-                setHintText(
-                  tx(
-                    `Tam Çözüm: Kazanlar ${tankSpec.target[0]}L + ${tankSpec.target[1]}L olarak otomatik dengelendi!`,
-                    `Full Solution: Tanks balanced at ${tankSpec.target[0]}L + ${tankSpec.target[1]}L automatically!`,
-                    lang
-                  )
-                );
-              } else if (puzzle.kind === 'circuit_slide') {
-                const allOpen = new Set<number>();
-                for (let r = 0; r < circuitSpec.rows; r++) {
-                  for (let c = 0; c < circuitSpec.cols; c++) {
-                    const idx = r * circuitSpec.cols + c;
-                    if (!circuitWallSet.has(idx)) allOpen.add(idx);
-                  }
-                }
-                setLitCells(allOpen);
-                setSuggestedCircuitDir(null);
-                setHintText(tx('Tam Çözüm: Tüm devre kanalları enerjiyle doldu!', 'Full Solution: All circuit channels energized!', lang));
-              } else if (puzzle.kind === 'sliding_bolt') {
-                const solvedPos = [...boltPositions];
-                solvedPos[0] = 4;
-                setBoltPositions(solvedPos);
-                setSelectedBolt(0);
-                setSuggestedBoltMove(null);
-                setHintText(tx('Tam Çözüm: Kızıl sürgü çıkışa kaydırıldı!', 'Full Solution: Crimson bolt slid to exit!', lang));
-              } else if (puzzle.kind === 'pipe_network') {
-                setSuggestedPipeIdx(null);
-                setHintText(tx('Tam Çözüm: Boru hattı basınçla kilitlendi!', 'Full Solution: Pipe network fully connected!', lang));
-              } else if (puzzle.kind === 'psych_dial') {
-                setDialValues([...psychTarget]);
-                setSuggestedDialIdx(null);
-                setHintText(tx('Tam Çözüm: Tüm çarklar hedef sembollerde kilitlendi!', 'Full Solution: All gears locked on target symbols!', lang));
-              } else if (puzzle.kind === 'coupled_gears') {
-                setDialValues(Array(gearCount).fill(3));
-                setSuggestedDialIdx(null);
-                setHintText(tx('Tam Çözüm: Tüm çarklar Elmas sembolüne getirildi!', 'Full Solution: All gears set to Diamond!', lang));
-              } else if (puzzle.kind === 'ring_align') {
-                setRings(Array(ringCount).fill(0));
-                setSuggestedRingIdx(null);
-                setHintText(tx('Tam Çözüm: Tüm eşmerkezli halkalar üst çentikte hizalandı!', 'Full Solution: All concentric rings aligned!', lang));
-              } else if (puzzle.kind === 'laser_mirrors') {
-                const sol = LASER_CANONICAL_SOLUTIONS[variant] ?? LASER_CANONICAL_SOLUTIONS[0];
-                setMirrors(sol);
-                setSuggestedLaserCell(null);
-                setHintText(tx('Tam Çözüm: Prizmalar tüm sensörleri vuracak şekilde yerleştirildi!', 'Full Solution: Prisms placed to hit all sensors!', lang));
-              } else if (puzzle.kind === 'toggle_matrix') {
-                setMatrixGrid(Array(matrixSize).fill(true).map(() => Array(matrixSize).fill(true)));
-                setSuggestedMatrixCell(null);
-                setHintText(tx('Tam Çözüm: Tüm şalterler yeşil (I) yapıldı!', 'Full Solution: All switches turned green (I)!', lang));
-              } else if (puzzle.kind === 'balance_scale') {
-                const sol = BALANCE_CANONICAL_SOLUTIONS[Math.min(variant, BALANCE_CANONICAL_SOLUTIONS.length - 1)];
-                setWeightZones(sol);
-                setSuggestedWeight(null);
-                setHintText(tx('Tam Çözüm: Pirinç terazi tam dengeye oturtuldu!', 'Full Solution: Brass scale leveled perfectly!', lang));
-              } else if (puzzle.kind === 'lab_synthesis') {
-                setLabLevels([...LAB_SYNTHESIS_TARGETS]);
-                setSuggestedLabIdx(null);
-                setHintText(tx('Tam Çözüm: 5139 Biyo-Serum başarıyla sentezlendi!', 'Full Solution: 5139 Bio-Serum successfully synthesized!', lang));
-              } else if (puzzle.kind === 'arrow_swap') {
-                setArrowSlots([...Array(arrowCountEach).fill('L'), null, ...Array(arrowCountEach).fill('R')]);
-                setSuggestedArrow(null);
-                setHintText(tx('Tam Çözüm: Tüm oklar kendi taraflarında kilitlendi!', 'Full Solution: All arrows locked on their target sides!', lang));
-              } else {
-                setHintText(tx('Tam Çözüm: Kilit mekanizması tamamen çözüldü!', 'Full Solution: Lock mechanism completely solved!', lang));
-              }
-              triggerSuccess(tx('Tam çözüm uygulandı!', 'Full solution applied!', lang));
+              pushHint(
+                tx(
+                  `İpucu ${nextCount}: Kilit parçalarını sırasıyla doğru konumlara getir.`,
+                  `Hint ${nextCount}: Move lock components in order to their target positions.`,
+                  lang
+                )
+              );
             }
+
+            setStatusMsg(
+              tx(`${nextCount}. İpucu açıldı.`, `Hint ${nextCount} unlocked.`, lang)
+            );
+            onSound(nextCount === 1 ? 'digit' : 'gear', 500 + nextCount * 50);
           }}
         />
       )}

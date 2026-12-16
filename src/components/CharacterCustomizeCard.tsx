@@ -304,7 +304,7 @@ export const CharacterCustomizeCard: React.FC<CharacterCustomizeCardProps> = ({
   onChange,
 }) => {
   const [lang] = useAppLang();
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   const activeAvatar = AVATAR_OPTIONS.find((a) => a.id === profile.avatar) ?? AVATAR_OPTIONS[0];
   const activeAvatarEn = AVATAR_EN[activeAvatar.id];
   const activeOutfit = OUTFIT_OPTIONS.find((o) => o.id === profile.outfit) ?? OUTFIT_OPTIONS[0];

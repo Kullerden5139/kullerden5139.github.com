@@ -52,8 +52,8 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
   };
 
   const shortPrompt = hasPrompt
-    ? promptText.replace(/^E:\s*/i, '').slice(0, 18) + (promptText.length > 20 ? '…' : '')
-    : tx('E · Aç / Saklan', 'E · Open / Hide', lang);
+    ? promptText.replace(/^E:\s*|\[E\]\s*/gi, '').slice(0, 18) + (promptText.length > 20 ? '…' : '')
+    : tx('Aç / Saklan', 'Open / Hide', lang);
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20 select-none">

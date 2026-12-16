@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { CassetteTape } from 'lucide-react';
 import { showInterstitial, showRewarded } from '../ads/adService';
+import { AdPlayerModal } from './AdPlayerModal';
 import { FamilyCassettesModal, LORE_RECORDS, type LoreRecord } from './FamilyCassettesModal';
 import { HorrorAudioEngine } from '../game/audio';
 import { tx, useAppLang } from '../game/i18n';
@@ -46,9 +48,11 @@ export const KullerdenOverlay: React.FC<KullerdenOverlayProps> = ({
   const [foundIds, setFoundIds] = useState<string[]>(readInitialFoundIds);
   const [muted, setMuted] = useState<boolean>(readInitialMuted);
   const [newBadge, setNewBadge] = useState(false);
+  const [pendingRewardAd, setPendingRewardAd] = useState<{ reqId: string; reason: string } | null>(null);
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const audioRef = useRef<HorrorAudioEngine | null>(null);
+  const rewardClaimedRef = useRef(false);
 
   useEffect(() => {
     iframeRef.current?.contentWindow?.postMessage(
@@ -123,9 +127,14 @@ export const KullerdenOverlay: React.FC<KullerdenOverlayProps> = ({
           );
         };
         if (adKind === 'rewarded') {
-          void showRewarded(reason).then((res) =>
-            reply({ rewarded: res.rewarded, message: res.message })
-          );
+          if (Capacitor.isNativePlatform()) {
+            void showRewarded(reason).then((res) =>
+              reply({ rewarded: res.rewarded, message: res.message })
+            );
+          } else {
+            rewardClaimedRef.current = false;
+            setPendingRewardAd({ reqId, reason });
+          }
         } else {
           void showInterstitial(reason).then((shown) => reply({ shown }));
         }
@@ -199,6 +208,53 @@ export const KullerdenOverlay: React.FC<KullerdenOverlayProps> = ({
           onClose={() => setCassettesOpen(false)}
           onPlayAudio={handlePlayAudio}
           onStopAudio={handleStopAudio}
+        />
+      )}
+
+      {pendingRewardAd && (
+        <AdPlayerModal
+          reason={pendingRewardAd.reason}
+          onReward={() => {
+            rewardClaimedRef.current = true;
+            iframeRef.current?.contentWindow?.postMessage(
+              {
+                type: 'k3d-ad-result',
+                reqId: pendingRewardAd.reqId,
+                adKind: 'rewarded',
+                rewarded: true,
+              },
+              '*'
+            );
+          }}
+          onClose={() => {
+            if (!rewardClaimedRef.current) {
+              const isRevive =
+                pendingRewardAd.reason === 'k3d_death_revive' ||
+                pendingRewardAd.reason === 'k3d_revive' ||
+                pendingRewardAd.reason === 'revive';
+              iframeRef.current?.contentWindow?.postMessage(
+                {
+                  type: 'k3d-ad-result',
+                  reqId: pendingRewardAd.reqId,
+                  adKind: 'rewarded',
+                  rewarded: false,
+                  message: isRevive
+                    ? tx(
+                        'Olduğun yerde canlanmak için reklamı tamamlamalısın.',
+                        'Watch the full ad to respawn on the spot.',
+                        lang
+                      )
+                    : tx(
+                        'İpucunu açmak için reklamı tamamlamalısın.',
+                        'Watch the full ad to unlock the hint.',
+                        lang
+                      ),
+                },
+                '*'
+              );
+            }
+            setPendingRewardAd(null);
+          }}
         />
       )}
     </div>

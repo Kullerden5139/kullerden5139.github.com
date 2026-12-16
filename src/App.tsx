@@ -294,7 +294,7 @@ export default function App() {
 
                 <button
                   onClick={() => engineRef.current?.toggleFlashlight()}
-                  title={tx('El Feneri (L / F)', 'Flashlight (L / F)', lang)}
+                  title={tx('El Feneri', 'Flashlight', lang)}
                   className={`flex h-8 items-center gap-1 whitespace-nowrap shrink-0 rounded-lg border px-2 text-[11px] font-medium transition-colors sm:h-9 sm:px-3 sm:text-xs ${
                     snap.flashlightOn
                       ? 'border-[#fbbf24]/60 bg-[#1a180d]/85 text-[#fde68a]'
@@ -316,8 +316,8 @@ export default function App() {
 
                 <button
                   onClick={() => handleToggleMenu(true)}
-                  title={tx('Oyun & Sistem Menüsü (ESC)', 'Game & System Menu (ESC)', lang)}
-                  aria-label={tx('Oyun & Sistem Menüsü (ESC)', 'Game & System Menu (ESC)', lang)}
+                  title={tx('Oyun & Sistem Menüsü', 'Game & System Menu', lang)}
+                  aria-label={tx('Oyun & Sistem Menüsü', 'Game & System Menu', lang)}
                   className="flex h-8 items-center gap-1 whitespace-nowrap shrink-0 rounded-lg border border-[#ea580c]/60 bg-[#1e0a05]/90 px-2 text-[11px] font-semibold text-[#fed7aa] shadow-md transition-colors hover:border-[#fb923c] hover:bg-[#2c1007] sm:h-9 sm:gap-1.5 sm:px-3 sm:text-xs"
                 >
                   <Menu className="h-4 w-4 text-[#fb923c]" />
@@ -603,31 +603,14 @@ export default function App() {
               </div>
             </div>
 
-            {/* Quick Controls Hint */}
+            {/* Quick Touch Controls Hint */}
             <div className="mt-4 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 rounded-lg border border-[#2a3836]/60 bg-[#081112]/70 px-3 py-1.5 text-[11px] text-[#9cb4b1] sm:mt-5 sm:text-xs">
-              {snap.touchDevice ? (
-                <>
-                  <span className="font-semibold text-[#fde68a]">{tx('Dokunmatik:', 'Touch:', lang)}</span>
-                  <span>{tx('Sol Joystick ile Yürü', 'Move with Left Stick', lang)}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{tx('Ekranı Kaydırarak Bak', 'Swipe to Look', lang)}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{tx('E: Aç / İncele', 'E: Open / Inspect', lang)}</span>
-                </>
-              ) : (
-                <>
-                  <span className="font-semibold text-[#fde68a]">{tx('Klavye & Fare:', 'Keyboard & Mouse:', lang)}</span>
-                  <span>{tx('WASD: Yürü', 'WASD: Walk', lang)}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{tx('Fare: Bak', 'Mouse: Look', lang)}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{tx('E: Etkileşim', 'E: Interact', lang)}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{tx('Shift: Koş', 'Shift: Sprint', lang)}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{tx('F: Fener', 'F: Flashlight', lang)}</span>
-                </>
-              )}
+              <span className="font-semibold text-[#fde68a]">{tx('Dokunmatik:', 'Touch:', lang)}</span>
+              <span>{tx('Sol Joystick ile Yürü', 'Move with Left Stick', lang)}</span>
+              <span aria-hidden="true">·</span>
+              <span>{tx('Ekranı Kaydırarak Bak', 'Swipe to Look', lang)}</span>
+              <span aria-hidden="true">·</span>
+              <span>{tx('Yap Butonuyla Aç / İncele', 'Tap Action to Open / Inspect', lang)}</span>
             </div>
 
             {/* Player Identity & Appearance Customization (switches automatically for Outer World!) */}

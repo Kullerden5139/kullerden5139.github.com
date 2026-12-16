@@ -506,8 +506,8 @@ export const FamilyCassettesModal: React.FC<FamilyCassettesModalProps> = ({
                 {tx('Keşfedilen:', 'Discovered:', lang)}{' '}
                 <strong className="text-[#34d399]">{foundIds.length} / {LORE_RECORDS.length}</strong> ·{' '}
                 {tx(
-                  'Parlayan kasetleri kırılmış evlerin içinden [E] ile topla',
-                  'Collect glowing cassettes inside ruined houses with [E]',
+                  'Parlayan kasetleri kırılmış evlerin içinden Yap düğmesiyle topla',
+                  'Collect glowing cassettes inside ruined houses',
                   lang
                 )}
               </p>
@@ -693,13 +693,11 @@ export const FamilyCassettesModal: React.FC<FamilyCassettesModalProps> = ({
                 <p className="mt-2 max-w-md text-xs leading-relaxed text-[#94a3b8]">
                   {lang === 'en' ? (
                     <>
-                      Enter the <strong className="text-[#34d399]">ruined houses</strong> and shattered buildings in the world. Collect the glowing green cassette players with{' '}
-                      <strong className="text-[#fbbf24]">[E]</strong> to unlock and listen to this recording.
+                      Enter the <strong className="text-[#34d399]">ruined houses</strong> and shattered buildings in the world. Collect the glowing green cassette players to unlock and listen to this recording.
                     </>
                   ) : (
                     <>
-                      Dünyadaki <strong className="text-[#34d399]">kırılmış evlerin</strong> ve yıkık harabelerin içine gir. Yeşil ışıklı dönen kaset çalarları{' '}
-                      <strong className="text-[#fbbf24]">[E]</strong> tuşuyla aldığında bu kayıt açılacak ve sesli olarak dinlenebilecektir.
+                      Dünyadaki <strong className="text-[#34d399]">kırılmış evlerin</strong> ve yıkık harabelerin içine gir. Yeşil ışıklı dönen kaset çalarları topladığında bu kayıt açılacak ve sesli olarak dinlenebilecektir.
                     </>
                   )}
                 </p>
