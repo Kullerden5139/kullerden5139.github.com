@@ -488,7 +488,7 @@ export const FamilyCassettesModal: React.FC<FamilyCassettesModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#030507]/92 p-3 sm:p-6">
+    <div className="fixed inset-0 z-[999999] flex items-center justify-center bg-[#030507]/92 p-3 sm:p-6">
       <div className="relative flex max-h-[90vh] w-full max-w-3xl flex-col rounded-xl border border-[#2a3f3d] bg-[#0d1617] p-4 shadow-2xl sm:p-6 text-[#dce4e2]">
         {/* Header */}
         <div className="flex items-center justify-between gap-2 border-b border-[#223533] pb-3">

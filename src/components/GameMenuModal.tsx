@@ -235,8 +235,8 @@ Geri bildirim ve mesajınızı buraya yazabilirsiniz:
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/95 p-3.5 sm:p-5">
-      <div className="relative flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border-2 border-[#f97316]/50 bg-[#090e10] text-[#e2ecea] shadow-[0_0_50px_rgba(234,88,12,0.3)]">
+    <div className="fixed inset-0 z-[999999] flex items-center justify-center overflow-y-auto bg-black/95 p-3.5 sm:p-5">
+      <div className="relative flex max-h-[92vh] w-full max-w-xl flex-col overflow-y-auto rounded-2xl border-2 border-[#f97316]/50 bg-[#090e10] text-[#e2ecea] shadow-[0_0_50px_rgba(234,88,12,0.3)]">
         {/* Ambient Top Glow */}
         <div className="pointer-events-none absolute -left-12 -right-12 top-0 h-32 bg-gradient-to-b from-[#f97316]/15 via-[#ea580c]/5 to-transparent blur-xl" />
 
