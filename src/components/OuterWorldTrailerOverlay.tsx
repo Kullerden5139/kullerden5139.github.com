@@ -272,7 +272,7 @@ export const OuterWorldTrailerOverlay: React.FC<OuterWorldTrailerOverlayProps> =
 
   return (
     <div
-      className={`fixed inset-0 z-50 overflow-hidden bg-[#040608] text-white transition-opacity duration-300 ${
+      className={`fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#040608] text-white transition-opacity duration-300 ${
         exiting ? 'opacity-0' : 'opacity-100'
       }`}
     >
@@ -285,44 +285,8 @@ export const OuterWorldTrailerOverlay: React.FC<OuterWorldTrailerOverlayProps> =
         muted={muted}
       />
 
-      {/* Crossfading Ken-Burns Scene Backdrop */}
-      {scenes.map((scene, idx) => {
-        const active = idx === sceneIdx;
-        const isBroken = brokenImages[scene.id];
-        return (
-          <div
-            key={scene.id}
-            className={`absolute inset-0 transition-opacity duration-1000 ${
-              active ? 'opacity-100' : 'opacity-0 pointer-events-none'
-            }`}
-          >
-            {isBroken ? (
-              <div className="h-full w-full bg-gradient-to-br from-[#1f0c06] via-[#090d11] to-[#081b1e]" />
-            ) : (
-              <img
-                src={scene.image}
-                alt={scene.alt}
-                referrerPolicy="no-referrer"
-                onError={() => setBrokenImages((prev) => ({ ...prev, [scene.id]: true }))}
-                className="h-full w-full object-cover transition-transform ease-linear"
-                style={{
-                  transitionDuration: `${SCENE_DURATION_MS}ms`,
-                  transform: active ? scene.kenBurnsTo : scene.kenBurnsFrom,
-                }}
-              />
-            )}
-          </div>
-        );
-      })}
-
-      {/* Measured Atmospheric Scrim */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/92 via-black/40 to-black/55" />
-
-      {/* Drifting Embers & Ash */}
-      <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 z-10" />
-
-      {/* Top Controls */}
-      <div className="pointer-events-none fixed inset-x-3 top-3 z-20 flex items-center justify-between gap-2 sm:inset-x-5 sm:top-5">
+      {/* Dedicated Top Control Bar (never overlaps images or text) */}
+      <div className="relative z-20 flex w-full shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#040608] px-3 pb-2.5 pt-[max(calc(env(safe-area-inset-top,0px)+10px),40px)] sm:px-5 sm:pb-3 sm:pt-3">
         <button
           type="button"
           onClick={() => {
@@ -337,7 +301,7 @@ export const OuterWorldTrailerOverlay: React.FC<OuterWorldTrailerOverlayProps> =
               }
             }
           }}
-          className="pointer-events-auto flex h-10 items-center gap-1.5 rounded-lg border border-white/25 bg-black/70 px-3 text-xs font-semibold text-white backdrop-blur-sm transition-colors hover:border-[#f97316] hover:bg-black/85 sm:text-sm"
+          className="flex h-9 items-center gap-1.5 rounded-lg border border-white/25 bg-black/80 px-2.5 text-xs font-semibold text-white transition-colors hover:border-[#f97316] hover:bg-black sm:h-10 sm:px-3 sm:text-sm"
         >
           {muted ? (
             <>
@@ -355,7 +319,7 @@ export const OuterWorldTrailerOverlay: React.FC<OuterWorldTrailerOverlayProps> =
         <button
           type="button"
           onClick={completeTrailer}
-          className="pointer-events-auto flex h-10 items-center gap-1.5 rounded-lg border border-[#f97316]/70 bg-black/75 px-3.5 text-xs font-bold text-[#fed7aa] backdrop-blur-sm transition-all hover:border-[#fb923c] hover:bg-[#1f0d05]/90 hover:text-white sm:px-4 sm:text-sm"
+          className="flex h-9 items-center gap-1.5 rounded-lg border border-[#f97316]/75 bg-[#1a0b04] px-3 text-xs font-bold text-[#fed7aa] transition-all hover:border-[#fb923c] hover:bg-[#2a1207] hover:text-white sm:h-10 sm:px-4 sm:text-sm"
         >
           <span>
             {isPreview
@@ -366,43 +330,82 @@ export const OuterWorldTrailerOverlay: React.FC<OuterWorldTrailerOverlayProps> =
         </button>
       </div>
 
-      {/* Bottom Cinematic Storytelling Overlay */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-6 z-20 mx-auto flex max-w-2xl flex-col items-center px-5 text-center sm:bottom-10">
-        <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-[0.22em] text-[#fbbf24] uppercase sm:text-xs">
-          <Flame className="h-3.5 w-3.5 text-[#f97316]" />
-          <span>{currentScene.kicker}</span>
-        </div>
-
-        <h2 className="font-display mt-2 max-w-xl text-2xl font-black tracking-wide text-[#fffbeb] drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)] sm:text-4xl">
-          {currentScene.title}
-        </h2>
-
-        <p className="mt-2.5 max-w-lg text-xs leading-relaxed text-[#e2e8f0] drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)] sm:text-base">
-          {currentScene.subtitle}
-        </p>
-
-        {/* Scene Indicator Stepper */}
-        <div className="pointer-events-auto mt-5 flex items-center gap-2">
-          {scenes.map((s, idx) => (
-            <button
-              key={s.id}
-              type="button"
-              aria-label={`${tx('Sahne', 'Scene', lang)} ${idx + 1}`}
-              onClick={() => jumpToScene(idx)}
-              className={`h-1.5 rounded-full transition-all ${
-                idx === sceneIdx
-                  ? 'w-8 bg-[#f97316]'
-                  : idx < sceneIdx
-                  ? 'w-3 bg-[#fbbf24]/70'
-                  : 'w-3 bg-white/30 hover:bg-white/55'
+      {/* Reserved Media Stage */}
+      <div className="relative min-h-0 w-full flex-1 overflow-hidden">
+        {/* Crossfading Ken-Burns Scene Backdrop */}
+        {scenes.map((scene, idx) => {
+          const active = idx === sceneIdx;
+          const isBroken = brokenImages[scene.id];
+          return (
+            <div
+              key={scene.id}
+              className={`absolute inset-0 transition-opacity duration-1000 ${
+                active ? 'opacity-100' : 'opacity-0 pointer-events-none'
               }`}
-            />
-          ))}
+            >
+              {isBroken ? (
+                <div className="h-full w-full bg-gradient-to-br from-[#1f0c06] via-[#090d11] to-[#081b1e]" />
+              ) : (
+                <img
+                  src={scene.image}
+                  alt={scene.alt}
+                  referrerPolicy="no-referrer"
+                  onError={() => setBrokenImages((prev) => ({ ...prev, [scene.id]: true }))}
+                  className="h-full w-full object-cover transition-transform ease-linear"
+                  style={{
+                    transitionDuration: `${SCENE_DURATION_MS}ms`,
+                    transform: active ? scene.kenBurnsTo : scene.kenBurnsFrom,
+                  }}
+                />
+              )}
+            </div>
+          );
+        })}
+
+        {/* Measured Atmospheric Scrim */}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/92 via-black/40 to-black/30" />
+
+        {/* Drifting Embers & Ash */}
+        <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 z-10" />
+
+        {/* Bottom Cinematic Storytelling Overlay */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-5 z-20 mx-auto flex max-w-2xl flex-col items-center px-5 text-center sm:bottom-9">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-[0.22em] text-[#fbbf24] uppercase sm:text-xs">
+            <Flame className="h-3.5 w-3.5 text-[#f97316]" />
+            <span>{currentScene.kicker}</span>
+          </div>
+
+          <h2 className="font-display mt-2 max-w-xl text-2xl font-black tracking-wide text-[#fffbeb] drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)] sm:text-4xl">
+            {currentScene.title}
+          </h2>
+
+          <p className="mt-2.5 max-w-lg text-xs leading-relaxed text-[#e2e8f0] drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)] sm:text-base">
+            {currentScene.subtitle}
+          </p>
+
+          {/* Scene Indicator Stepper */}
+          <div className="pointer-events-auto mt-5 flex items-center gap-2">
+            {scenes.map((s, idx) => (
+              <button
+                key={s.id}
+                type="button"
+                aria-label={`${tx('Sahne', 'Scene', lang)} ${idx + 1}`}
+                onClick={() => jumpToScene(idx)}
+                className={`h-1.5 rounded-full transition-all ${
+                  idx === sceneIdx
+                    ? 'w-8 bg-[#f97316]'
+                    : idx < sceneIdx
+                    ? 'w-3 bg-[#fbbf24]/70'
+                    : 'w-3 bg-white/30 hover:bg-white/55'
+                }`}
+              />
+            ))}
+          </div>
         </div>
       </div>
 
       {/* Subtle Bottom Progress Bar */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 h-1 bg-white/15">
+      <div className="pointer-events-none relative z-20 h-1.5 w-full shrink-0 bg-white/15">
         <div
           className="h-full bg-gradient-to-r from-[#f59e0b] via-[#ea580c] to-[#ef4444] transition-[width] duration-150"
           style={{ width: `${sceneProgress}%` }}

@@ -187,15 +187,15 @@ export const KullerdenOverlay: React.FC<KullerdenOverlayProps> = ({
           iframeRef.current?.contentWindow?.postMessage({ type: 'k3d-request-tapes' }, '*');
           setCassettesOpen(true);
         }}
-        className={`fixed left-2 top-[calc(8px+env(safe-area-inset-top,0px))] z-50 flex h-8 items-center gap-1 rounded-[10px] border px-2 text-[11px] font-bold shadow-lg transition-colors sm:left-2.5 sm:h-9 sm:gap-1.5 sm:px-3 sm:text-xs ${
+        className={`fixed left-2 top-[calc(8px+env(safe-area-inset-top,0px))] z-50 flex h-7 items-center gap-1 rounded-[8px] border px-1.5 text-[10px] font-bold shadow-lg transition-colors sm:left-2.5 sm:h-8 sm:gap-1 sm:px-2 sm:text-[11px] ${
           newBadge
             ? 'animate-pulse border-[#fbbf24] bg-[#2a210a]/95 text-[#fde68a]'
             : 'border-[#34d399]/65 bg-[#0a1b18]/95 text-[#a7f3d0] hover:bg-[#0f2924]'
         }`}
       >
-        <CassetteTape className="h-3.5 w-3.5 shrink-0 text-[#34d399] sm:h-4 sm:w-4" />
-        <span>{tx('Kasetler & Notlar', 'Tapes & Notes', lang)}</span>
-        <span className="rounded bg-[#064e3b] px-1 py-0.5 font-mono text-[10px] text-[#6ee7b7] sm:px-1.5 sm:text-[11px]">
+        <CassetteTape className="h-3 w-3 shrink-0 text-[#34d399] sm:h-3.5 sm:w-3.5" />
+        <span>{tx('Kasetler', 'Tapes', lang)}</span>
+        <span className="rounded bg-[#064e3b] px-1 py-0 font-mono text-[9px] leading-tight text-[#6ee7b7] sm:text-[10px]">
           {foundIds.length}/{LORE_RECORDS.length}
         </span>
       </button>

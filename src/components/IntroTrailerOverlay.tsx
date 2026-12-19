@@ -596,83 +596,20 @@ export const IntroTrailerOverlay: React.FC<IntroTrailerOverlayProps> = ({ onFini
       onClick={() => {
         if (isMuted) handleToggleMute();
       }}
-      className={`fixed inset-0 z-50 flex items-center justify-center bg-[#040708] transition-opacity duration-300 ${
+      className={`fixed inset-0 z-50 flex flex-col bg-[#040708] transition-opacity duration-300 ${
         exiting ? 'opacity-0' : 'opacity-100'
       }`}
     >
-      {isEnglish ? (
-        <>
-          <audio
-            ref={enAudioRef}
-            src={TRAILER_SCORE_MP3}
-            preload="auto"
-            playsInline
-            muted={isMuted}
-            onEnded={completeTrailer}
-          />
-          <canvas ref={emberCanvasRef} className="pointer-events-none absolute inset-0 z-[5]" />
-          <div className="relative z-[2] h-full w-full">{renderEnglishTrailerStage()}</div>
-        </>
-      ) : (
-        <>
-          {!isFrameVisible && !needsTapToPlay && (
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-[#040708]">
-              <div className="h-9 w-9 animate-spin rounded-full border-2 border-[#f97316]/30 border-t-[#f97316]" />
-            </div>
-          )}
-
-          <video
-            ref={videoRef}
-            key={videoSrc}
-            src={videoSrc}
-            poster={BLACK_POSTER}
-            autoPlay
-            playsInline
-            preload="auto"
-            muted={isMuted}
-            controls={false}
-            disablePictureInPicture
-            disableRemotePlayback
-            onLoadedMetadata={handleLoadedMetadata}
-            onPlaying={handlePlaying}
-            onTimeUpdate={handleTimeUpdate}
-            onEnded={completeTrailer}
-            onError={completeTrailer}
-            className={`h-full w-full object-contain transition-opacity duration-300 ${
-              isFrameVisible ? 'opacity-100' : 'opacity-0'
-            }`}
-          />
-
-          {needsTapToPlay && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleManualPlay();
-              }}
-              className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#040708]/90 text-white"
-            >
-              <span className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#f97316] bg-[#ea580c]/90 shadow-[0_0_30px_rgba(249,115,22,0.7)]">
-                <Play className="h-7 w-7 fill-current pl-0.5" />
-              </span>
-              <span className="text-sm font-bold tracking-wider uppercase text-[#fde68a]">
-                {tx('Fragmanı Başlat', 'Start Trailer', lang)}
-              </span>
-            </button>
-          )}
-        </>
-      )}
-
-      {/* Top Controls: Mute/Unmute, Language Toggle & Skip */}
+      {/* Dedicated Top Control Bar (never overlaps video or images; keeps APK status-bar clearance) */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="pointer-events-none fixed inset-x-3 top-3 z-20 flex items-center justify-between gap-2 sm:inset-x-5 sm:top-5"
+        className="relative z-20 flex w-full shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#040708] px-3 pb-2.5 pt-[max(calc(env(safe-area-inset-top,0px)+10px),40px)] sm:px-5 sm:pb-3 sm:pt-3"
       >
         <div className="flex items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={handleToggleMute}
-            className="pointer-events-auto flex items-center gap-1.5 rounded-lg border border-white/25 bg-black/70 px-3 py-2 text-xs font-semibold text-white backdrop-blur-sm transition-colors hover:border-[#f97316] hover:bg-black/85 sm:text-sm"
+            className="flex items-center gap-1.5 rounded-lg border border-white/25 bg-black/80 px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:border-[#f97316] hover:bg-black sm:px-3 sm:py-2 sm:text-sm"
           >
             {isMuted ? (
               <>
@@ -690,7 +627,7 @@ export const IntroTrailerOverlay: React.FC<IntroTrailerOverlayProps> = ({ onFini
           <button
             type="button"
             onClick={handleLanguageSwitch}
-            className="pointer-events-auto flex items-center gap-1.5 rounded-lg border border-white/25 bg-black/70 px-2.5 py-2 text-xs font-semibold text-[#f8fafc] backdrop-blur-sm transition-colors hover:border-[#38bdf8] hover:bg-black/85 sm:text-sm"
+            className="flex items-center gap-1.5 rounded-lg border border-white/25 bg-black/80 px-2.5 py-1.5 text-xs font-semibold text-[#f8fafc] transition-colors hover:border-[#38bdf8] hover:bg-black sm:py-2 sm:text-sm"
             title={tx('Dili Değiştir', 'Change Language', lang)}
           >
             <Languages className="h-3.5 w-3.5 text-[#38bdf8]" />
@@ -701,15 +638,81 @@ export const IntroTrailerOverlay: React.FC<IntroTrailerOverlayProps> = ({ onFini
         <button
           type="button"
           onClick={completeTrailer}
-          className="pointer-events-auto flex items-center gap-1.5 rounded-lg border border-[#f97316]/70 bg-black/75 px-3.5 py-2 text-xs font-bold text-[#fed7aa] backdrop-blur-sm transition-all hover:border-[#fb923c] hover:bg-[#1f0d05]/90 hover:text-white sm:px-4 sm:text-sm"
+          className="flex items-center gap-1.5 rounded-lg border border-[#f97316]/75 bg-[#1a0b04] px-3 py-1.5 text-xs font-bold text-[#fed7aa] transition-all hover:border-[#fb923c] hover:bg-[#2a1207] hover:text-white sm:px-4 sm:py-2 sm:text-sm"
         >
           <span>{tx('Fragmanı Geç', 'Skip Trailer', lang)}</span>
           <SkipForward className="h-4 w-4 text-[#fb923c]" />
         </button>
       </div>
 
-      {/* Subtle Bottom Progress Bar */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 h-1 bg-white/15">
+      {/* Reserved Media Stage (buttons never cover video or images) */}
+      <div className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden">
+        {isEnglish ? (
+          <>
+            <audio
+              ref={enAudioRef}
+              src={TRAILER_SCORE_MP3}
+              preload="auto"
+              playsInline
+              muted={isMuted}
+              onEnded={completeTrailer}
+            />
+            <canvas ref={emberCanvasRef} className="pointer-events-none absolute inset-0 z-[5]" />
+            <div className="relative z-[2] h-full w-full">{renderEnglishTrailerStage()}</div>
+          </>
+        ) : (
+          <>
+            {!isFrameVisible && !needsTapToPlay && (
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-[#040708]">
+                <div className="h-9 w-9 animate-spin rounded-full border-2 border-[#f97316]/30 border-t-[#f97316]" />
+              </div>
+            )}
+
+            <video
+              ref={videoRef}
+              key={videoSrc}
+              src={videoSrc}
+              poster={BLACK_POSTER}
+              autoPlay
+              playsInline
+              preload="auto"
+              muted={isMuted}
+              controls={false}
+              disablePictureInPicture
+              disableRemotePlayback
+              onLoadedMetadata={handleLoadedMetadata}
+              onPlaying={handlePlaying}
+              onTimeUpdate={handleTimeUpdate}
+              onEnded={completeTrailer}
+              onError={completeTrailer}
+              className={`h-full w-full object-contain transition-opacity duration-300 ${
+                isFrameVisible ? 'opacity-100' : 'opacity-0'
+              }`}
+            />
+
+            {needsTapToPlay && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleManualPlay();
+                }}
+                className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#040708]/90 text-white"
+              >
+                <span className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#f97316] bg-[#ea580c]/90 shadow-[0_0_30px_rgba(249,115,22,0.7)]">
+                  <Play className="h-7 w-7 fill-current pl-0.5" />
+                </span>
+                <span className="text-sm font-bold tracking-wider uppercase text-[#fde68a]">
+                  {tx('Fragmanı Başlat', 'Start Trailer', lang)}
+                </span>
+              </button>
+            )}
+          </>
+        )}
+      </div>
+
+      {/* Dedicated Bottom Progress Bar */}
+      <div className="pointer-events-none relative z-20 h-1.5 w-full shrink-0 bg-white/15">
         <div
           className="h-full bg-gradient-to-r from-[#f59e0b] via-[#ea580c] to-[#ef4444] transition-[width] duration-150"
           style={{ width: `${progress}%` }}

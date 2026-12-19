@@ -448,10 +448,10 @@ export default function App() {
 
       {/* Dynamic Animated Start Screen Overlay */}
       {snap && !snap.started && (
-        <div className="fixed inset-0 z-40 overflow-y-auto bg-[#030607]/95 px-4 pt-4 pb-40 sm:px-6 sm:pt-6 sm:pb-44">
-          {/* Top-Right Start Screen Language & Menu Controls */}
-          <div className="fixed right-3 top-[calc(10px+env(safe-area-inset-top,0px))] z-50 flex items-center gap-1.5">
-            <div className="flex h-9 items-center rounded-xl border border-[#2a3f3d] bg-[#0a1214]/90 p-0.5 text-[11px] font-bold shadow-md backdrop-blur-md">
+        <div className="fixed inset-0 z-40 overflow-y-auto bg-[#030607]/95 px-4 pt-[max(calc(env(safe-area-inset-top,0px)+10px),38px)] pb-40 sm:px-6 sm:pb-44">
+          {/* Top Bar Start Screen Language & Menu Controls (reserved row, never overlaps text) */}
+          <div className="sticky top-0 z-50 mx-auto mb-3 flex w-full max-w-3xl items-center justify-end gap-1.5 py-1">
+            <div className="flex h-9 items-center rounded-xl border border-[#2a3f3d] bg-[#0a1214]/95 p-0.5 text-[11px] font-bold shadow-md backdrop-blur-md">
               <Globe className="ml-1.5 mr-1 h-3.5 w-3.5 text-[#5eead4]" />
               <button
                 type="button"
@@ -476,7 +476,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => handleToggleMenu(true)}
-              className="flex h-9 items-center gap-1.5 rounded-xl border border-[#ea580c]/60 bg-[#160a06]/90 px-3 text-xs font-bold text-[#fed7aa] shadow-[0_0_15px_rgba(234,88,12,0.35)] backdrop-blur-md transition-all hover:border-[#fb923c] hover:bg-[#280e06] active:scale-95"
+              className="flex h-9 items-center gap-1.5 rounded-xl border border-[#ea580c]/60 bg-[#160a06]/95 px-3 text-xs font-bold text-[#fed7aa] shadow-[0_0_15px_rgba(234,88,12,0.35)] backdrop-blur-md transition-all hover:border-[#fb923c] hover:bg-[#280e06] active:scale-95"
             >
               <Menu className="h-4 w-4 text-[#fb923c]" />
               <span>{tx('Menü', 'Menu', lang)}</span>
@@ -502,7 +502,7 @@ export default function App() {
             <div className="animate-ember-3 absolute bottom-1/6 right-2/5 h-2 w-2 rounded-full bg-[#fb923c] blur-[1px]" />
           </div>
 
-          <div className="relative mx-auto my-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center py-6 text-center">
+          <div className="relative mx-auto flex w-full max-w-3xl flex-col items-center justify-center pt-2 pb-6 text-center">
             {/* Top Brand Banner */}
             <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#ea580c]/40 bg-[#1e0a05]/90 px-4 py-1.5 shadow-[0_0_20px_rgba(234,88,12,0.35)]">
               <Flame className="h-4 w-4 animate-pulse text-[#f97316]" />
